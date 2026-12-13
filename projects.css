@@ -82,3 +82,5 @@
 .pimg.form{height:130px}
 .backb{display:inline-flex;align-items:center;gap:6px;margin:4px 0 8px;padding:9px 16px;border-radius:12px;border:1px solid var(--line);background:var(--bg2);color:var(--tx);font-weight:700}
 .backb:hover{border-color:var(--ac);color:var(--ac2)}
+
+.kd{font-size:11px;padding:2px 9px;border-radius:99px;font-weight:700;border:1px solid var(--line);color:var(--mut);display:inline-block;margin-top:4px;width:max-content}.kd.new{color:#7ec8ff;border-color:rgba(126,200,255,.4)}.kd.old{color:#c9a96e;border-color:rgba(201,169,110,.4)}

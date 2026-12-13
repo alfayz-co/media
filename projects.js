@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   var $app = document.getElementById("app"), $print = document.getElementById("printArea");
-  var S = { projects: [], settings: {}, filter: "all", q: "" };
+  var S = { projects: [], settings: {}, filter: "all", kind: "all", q: "" };
   var CUR = null, TAB = "pay";
   var ORD = ["الأولى", "الثانية", "الثالثة", "الرابعة", "الخامسة", "السادسة", "السابعة", "الثامنة", "التاسعة", "العاشرة"];
   var TITLES = ["عند التعاقد", "بعد التصميم", "عند التنفيذ", "عند التسليم"];
@@ -57,6 +57,7 @@
   // ---------- الحسابات ----------
   function paidSum(p) { return (p.installments || []).reduce(function (a, i) { return a + (i.paid ? Number(i.amount) || 0 : 0); }, 0); }
   function expSum(p) { return (p.expenses || []).reduce(function (a, e) { return a + (Number(e.amount) || 0); }, 0); }
+  function kindOf(p) { return p.status === "old" ? "old" : "new"; }
   function isLate(i) { return !i.paid && i.due && i.due < today(); }
   function status(p) {
     var ins = p.installments || []; if (ins.length && ins.every(function (i) { return i.paid; })) return "done";
@@ -78,7 +79,7 @@
     ]).then(function (r) { S.projects = r[0]; S.settings = (r[1][0] && r[1][0].data) || {}; });
   }
   function saveProject(p, fields) {
-    var body = {}; (fields || ["name", "owner", "company", "phone", "city", "district", "location", "lat", "lng", "image", "price", "installments", "expenses", "notes"]).forEach(function (k) { body[k] = p[k]; });
+    var body = {}; (fields || ["name", "owner", "company", "phone", "city", "district", "location", "lat", "lng", "image", "price", "installments", "expenses", "notes", "status"]).forEach(function (k) { body[k] = p[k]; });
     body.updated_at = new Date().toISOString();
     return AUTH.api("/rest/v1/projects?id=eq." + encodeURIComponent(p.id), { method: "PATCH", json: body, prefer: "return=minimal" });
   }
@@ -121,19 +122,22 @@
       chips.appendChild(h("button", { class: "chip" + (S.filter === c[0] ? " on" : ""), type: "button", text: c[1] + " " + cnt[c[0]], onclick: function () { S.filter = c[0]; viewList(); } }));
     });
     $app.appendChild(chips);
+    var kc = h("div", { class: "chips" }), kn = { all: ps.length, new: 0, old: 0 }; ps.forEach(function (p) { kn[kindOf(p)]++; });
+    [["all", "كل التصنيفات"], ["new", "🆕 جديد"], ["old", "📁 قديم"]].forEach(function (c) { kc.appendChild(h("button", { class: "chip" + (S.kind === c[0] ? " on" : ""), type: "button", text: c[1] + " " + kn[c[0]], onclick: function () { S.kind = c[0]; viewList(); } })); });
+    $app.appendChild(kc);
     var search = h("input", { type: "search", placeholder: "بحث بالاسم أو الشركة أو الحي", value: S.q });
     search.addEventListener("input", function () { S.q = search.value; drawCards(); });
     $app.appendChild(search);
     var list = h("div", { class: "list" }); list.style.marginTop = "12px"; $app.appendChild(list);
     function drawCards() {
       clear(list); var q = S.q.trim().toLowerCase();
-      var rows = ps.filter(function (p) { return (S.filter === "all" || status(p) === S.filter) && (!q || [p.name, p.owner, p.company, p.district, p.city].join(" ").toLowerCase().indexOf(q) >= 0); });
+      var rows = ps.filter(function (p) { return (S.filter === "all" || status(p) === S.filter) && (S.kind === "all" || kindOf(p) === S.kind) && (!q || [p.name, p.owner, p.company, p.district, p.city].join(" ").toLowerCase().indexOf(q) >= 0); });
       if (!rows.length) { list.appendChild(h("div", { class: "emp", text: ps.length ? "لا نتائج مطابقة." : "لا توجد مشاريع بعد. اضغط \"مشروع جديد\"." })); return; }
       rows.forEach(function (p, i) {
         var paid = paidSum(p), price = Number(p.price) || 0, st = STL[status(p)], ph = h("div", { class: "pth" }), bar = h("i");
         bar.style.width = (price ? Math.min(100, paid * 100 / price) : 0) + "%";
         var c = h("div", { class: "cd pc", role: "button", tabindex: "0", onclick: function () { location.hash = "#p/" + p.id; } }, ph,
-          h("div", { class: "in" }, h("div", { class: "r1" }, h("b", { text: p.name }), h("span", { class: "st " + st[1], text: st[0] })),
+          h("div", { class: "in" }, h("div", { class: "r1" }, h("b", { text: p.name }), h("span", { class: "st " + st[1], text: st[0] })), h("span", { class: "kd " + kindOf(p), text: kindOf(p) === "old" ? "قديم" : "جديد" }),
             h("div", { class: "mut", text: [p.owner, p.company].filter(Boolean).join(" · ") }),
             h("div", { class: "mut", text: "📍 " + [p.city, p.district].filter(Boolean).join("، ") }),
             h("div", { class: "prog" }, bar),
@@ -148,7 +152,7 @@
   // ======================= النموذج =======================
   function viewForm(p) {
     var isNew = !p; clear($app);
-    p = p ? JSON.parse(JSON.stringify(p)) : { id: uid(), name: "", owner: "", company: "", phone: "", city: "", district: "", location: "", lat: null, lng: null, image: "", price: 0, installments: [], expenses: [], notes: "" };
+    p = p ? JSON.parse(JSON.stringify(p)) : { id: uid(), name: "", owner: "", company: "", phone: "", city: "", district: "", location: "", lat: null, lng: null, image: "", price: 0, installments: [], expenses: [], notes: "", status: "new" };
     var newFile = null, rows = (p.installments || []).map(function (i) { return { title: i.title, amount: i.amount, due: i.due || "", paid: !!i.paid, paidAt: i.paidAt || "" }; });
     $app.appendChild(h("div", { class: "tb" }, h("button", { class: "ib", type: "button", text: "›", onclick: function () { history.back(); } }), h("h1", { text: isNew ? "مشروع جديد" : "تعديل المشروع" }), h("span", { class: "ib", text: "" })));
     var backTop = h("button", { class: "backb", type: "button", text: "→ رجوع لمشاريعي", onclick: function () { location.hash = ""; } });
@@ -158,6 +162,9 @@
     file.addEventListener("change", function () { if (file.files[0]) { newFile = file.files[0]; var u = URL.createObjectURL(newFile); clear(ph); var im = new Image(); im.src = u; ph.appendChild(im); } });
     $app.appendChild(ph); $app.appendChild(h("label", { class: "lbl" }, "صورة المشروع", file));
     function fld(label, key, attrs) { var i = h("input", Object.assign({ value: p[key] == null ? "" : p[key], maxlength: 120 }, attrs || {})); i.addEventListener("input", function () { p[key] = i.value; }); return h("label", { class: "lbl" }, label, i); }
+    var kseg = h("div", { class: "chips" });
+    function drawKind() { clear(kseg); [["new", "🆕 مشروع جديد"], ["old", "📁 مشروع قديم"]].forEach(function (c) { kseg.appendChild(h("button", { class: "chip" + ((p.status === "old" ? "old" : "new") === c[0] ? " on" : ""), type: "button", text: c[1], onclick: function () { p.status = c[0]; drawKind(); } })); }); }
+    drawKind(); $app.appendChild(h("div", { class: "lbl", text: "تصنيف المشروع" })); $app.appendChild(kseg);
     $app.appendChild(fld("اسم المشروع *", "name"));
     $app.appendChild(h("div", { class: "two" }, fld("اسم المالك / العميل", "owner"), fld("اسم الشركة", "company")));
     $app.appendChild(h("div", { class: "two" }, fld("رقم العميل", "phone", { type: "tel", dir: "ltr", inputmode: "tel" }), fld("المدينة", "city")));
@@ -221,7 +228,7 @@
     $app.appendChild(msg); $app.appendChild(save);
     $app.appendChild(h("button", { class: "btn ghost block", type: "button", text: "→ رجوع لمشاريعي", onclick: function () { location.hash = ""; } }));
   }
-  function pickFields(p) { var o = {}; ["name", "owner", "company", "phone", "city", "district", "location", "lat", "lng", "image", "price", "installments", "expenses", "notes"].forEach(function (k) { o[k] = p[k]; }); return o; }
+  function pickFields(p) { var o = {}; ["name", "owner", "company", "phone", "city", "district", "location", "lat", "lng", "image", "price", "installments", "expenses", "notes", "status"].forEach(function (k) { o[k] = p[k]; }); return o; }
 
   // ======================= التفاصيل =======================
   function viewDetail(p) {
@@ -230,7 +237,7 @@
     $app.appendChild(h("button", { class: "backb", type: "button", text: "→ رجوع لمشاريعي", onclick: function () { location.hash = ""; } }));
     var ph = h("div", { class: "pimg" }); $app.appendChild(ph); imgInto(ph, p.image);
     var paid = paidSum(p), price = Number(p.price) || 0, exp = expSum(p);
-    $app.appendChild(h("div", { class: "cd" }, h("div", { class: "rw" }, h("div", { class: "t" }, h("b", { text: p.owner || "—" }), h("div", { class: "mut", text: [p.company, [p.city, p.district].filter(Boolean).join("، ")].filter(Boolean).join(" · ") })), h("span", { class: "st " + STL[status(p)][1], text: STL[status(p)][0] })),
+    $app.appendChild(h("div", { class: "cd" }, h("div", { class: "rw" }, h("div", { class: "t" }, h("b", { text: p.owner || "—" }), h("div", { class: "mut", text: [p.company, [p.city, p.district].filter(Boolean).join("، ")].filter(Boolean).join(" · ") })), h("span", { class: "kd " + kindOf(p), text: kindOf(p) === "old" ? "قديم" : "جديد" }), h("span", { class: "st " + STL[status(p)][1], text: STL[status(p)][0] })),
       h("div", { class: "rw" }, h("div", { class: "t mut", text: "المتبقي من " + money(price) }), h("b", { class: "warn", text: money(Math.max(0, price - paid)) }))));
     var acts = h("div", { class: "act" });
     if (p.phone) { acts.appendChild(h("a", { class: "wa", href: "https://wa.me/" + waPhone(p.phone), target: "_blank", rel: "noopener", text: "واتساب" })); acts.appendChild(h("a", { href: "tel:" + String(p.phone).replace(/[^\d+]/g, ""), text: "📞 اتصال" })); }
