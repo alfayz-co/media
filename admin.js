@@ -252,7 +252,7 @@
       { k: "texts.offersEmpty", l: "نص عند عدم وجود عروض", area: 1, m: 300 }
     ],
     services: [
-      { k: "services", l: "الخدمات", list: 1, track: "title", min: 1, max: 20, cols: [{ k: "icon", l: "أيقونة", m: 4 }, { k: "title", l: "اسم الخدمة", m: 40 }, { k: "text", l: "الوصف", m: 200 }] }
+      { k: "services", l: "الخدمات", list: 1, track: "title", min: 1, max: 20, cols: [{ k: "icon", l: "أيقونة", m: 4 }, { k: "title", l: "اسم الخدمة", m: 40 }, { k: "text", l: "الوصف", m: 200 }, { k: "media", l: "صورة/فيديو للبطاقة (رابط، اختياري)", m: 400, dir: 1 }] }
     ],
     brand: [
       { k: "name", l: "اسم الشركة", m: 40 }, { k: "tagline", l: "الشعار النصي (يظهر فوق العنوان)", m: 80 },

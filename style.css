@@ -312,3 +312,37 @@ nav a.on::after{content:"";position:absolute;inset:auto 0 -6px 0;height:2px;bord
 .orbit .wm{position:absolute;z-index:3;bottom:9%;left:0;right:0;text-align:center;font:900 calc(clamp(22px,4.2vw,44px)*var(--ss,1))/1 "Montserrat","Inter","Cairo",sans-serif;letter-spacing:.28em;padding-inline-start:.28em;color:#f0c27a;text-shadow:0 0 18px rgba(240,194,122,.55);direction:ltr;animation:wmpulse 2.4s ease-in-out infinite}
 @keyframes wmpulse{0%,100%{opacity:.85;transform:scale(1)}50%{opacity:1;transform:scale(1.08);text-shadow:0 0 30px rgba(240,194,122,.9)}}
 @media (prefers-reduced-motion:reduce){.orbit .wm,.orbit .mark{animation:none!important}}
+
+/* ===== مشاهد/وسائط بطاقات الخدمات ===== */
+.svc .sc{position:relative;height:150px;border-radius:12px;overflow:hidden;margin:0 0 16px;background:radial-gradient(circle at 50% 30%,#2a2013,#0d0c0b 75%);border:1px solid var(--line)}
+.svc .sc .scn,.svc .sc img,.svc .sc video{position:absolute;inset:0;width:100%;height:100%}
+.svc .sc img,.svc .sc video{object-fit:cover}
+.scn *{transform-box:fill-box}
+.scn .eq{transform-origin:50% 100%;animation:sceq 1.1s ease-in-out infinite}.scn .eq.b1{animation-delay:-.2s}.scn .eq.b2{animation-delay:-.4s}.scn .eq.b3{animation-delay:-.6s}.scn .eq.b4{animation-delay:-.8s}.scn .eq.b5{animation-delay:-.3s}.scn .eq.b6{animation-delay:-.7s}
+@keyframes sceq{0%,100%{transform:scaleY(.25)}50%{transform:scaleY(1)}}
+.scn .rg{transform-origin:50% 50%;animation:scrg 2.4s ease-out infinite;opacity:0}.scn .rg.r2{animation-delay:1.2s}
+@keyframes scrg{0%{transform:scale(.6);opacity:.9}100%{transform:scale(2.2);opacity:0}}
+.scn .wv{animation:scwv 1.6s ease-in-out infinite;opacity:.2}.scn .wv.w2{animation-delay:.25s}.scn .wv.w3{animation-delay:.5s}
+@keyframes scwv{0%,100%{opacity:.15}40%{opacity:1}}
+.scn .bob{animation:scbob 3s ease-in-out infinite}@keyframes scbob{50%{transform:translateY(-8px) rotate(-4deg)}}
+.scn .gr{transform-origin:50% 100%;animation:scgr 3.6s ease-out infinite}.scn .gr.g2{animation-delay:.15s}.scn .gr.g3{animation-delay:.3s}.scn .gr.g4{animation-delay:.45s}
+@keyframes scgr{0%{transform:scaleY(.05)}35%,85%{transform:scaleY(1)}100%{transform:scaleY(.05)}}
+.scn .ln{animation:scln 3.6s ease-out infinite}@keyframes scln{0%{stroke-dashoffset:260}40%,85%{stroke-dashoffset:0}100%{stroke-dashoffset:260}}
+.scn .pt{animation:scpt 3.6s ease-out infinite}@keyframes scpt{0%,35%{opacity:0}45%,85%{opacity:1}100%{opacity:0}}
+.scn .bm{transform-box:view-box;transform-origin:50% 0;animation:scbm 4s ease-in-out infinite}.scn .bm.b2{animation-delay:-1.3s}.scn .bm.b3{animation-delay:-2.6s}
+.scn .bm{transform-origin:60px 0}.scn .bm.b2{transform-origin:150px 0}.scn .bm.b3{transform-origin:240px 0}
+@keyframes scbm{0%,100%{transform:rotate(-14deg)}50%{transform:rotate(14deg)}}
+.scn .sp{animation:scsp 2.2s ease-in-out infinite}.scn .sp.s2{animation-delay:-.5s}.scn .sp.s3{animation-delay:-1s}.scn .sp.s4{animation-delay:-1.5s}
+@keyframes scsp{0%,100%{opacity:.1;transform:translateY(0)}50%{opacity:1;transform:translateY(-10px)}}
+.scn .cl{animation:sccl 5s ease-in-out infinite}.scn .cl.c2{animation-delay:-.7s}.scn .cl.c3{animation-delay:-1.4s}.scn .cl.c4{animation-delay:-2.1s}.scn .cl.c5{animation-delay:-2.8s}.scn .cl.c6{animation-delay:-3.5s}
+@keyframes sccl{0%,100%{opacity:.55}50%{opacity:1}}
+.scn .ph{animation:scph 5s linear infinite}@keyframes scph{0%{transform:translateX(24px)}100%{transform:translateX(276px)}}
+.scn .dr{animation:scdr 4.5s ease-in-out infinite}@keyframes scdr{0%{stroke-dashoffset:420}55%,90%{stroke-dashoffset:0}100%{stroke-dashoffset:-420}}
+.scn .sh{transform-origin:50% 50%;animation:scsh 6s linear infinite}.scn .sh.t2{animation-direction:reverse;animation-name:scsh2}
+@keyframes scsh{to{transform:rotate(360deg)}}@keyframes scsh2{50%{transform:scale(1.5)}}
+.scn .hs{animation:schs 4s ease-in-out infinite}@keyframes schs{0%{stroke-dashoffset:520}50%,90%{stroke-dashoffset:0}100%{stroke-dashoffset:520}}
+.scn .wn{animation:scwn 2.4s ease-in-out infinite}.scn .wn.w2{animation-delay:-1.2s}@keyframes scwn{0%,100%{opacity:.25}50%{opacity:1}}
+.scn .dn{transform-box:view-box;transform-origin:150px 80px;animation:scdn 6s linear infinite}@keyframes scdn{to{transform:rotate(360deg)}}
+.scn .ap{transform-origin:50% 50%;animation:scap 6s ease-in-out infinite}@keyframes scap{0%,100%{transform:rotate(0) scale(1)}50%{transform:rotate(60deg) scale(.7)}}
+.scn .rc{animation:scrc 1.2s steps(2,end) infinite}@keyframes scrc{50%{opacity:.15}}
+@media (prefers-reduced-motion:reduce){.scn *{animation:none!important;opacity:1}.scn .rg{opacity:0}}

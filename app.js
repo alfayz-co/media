@@ -271,12 +271,22 @@
   }
 
   // ======================= الصفحة الرئيسية =======================
+  // وسائط بطاقة الخدمة: صورة/فيديو مرفوع إن وُجد، وإلا مشهد متحرك يعبّر عن الخدمة
+  function svcMedia(s) {
+    var box = el("div", "sc"), m = s.media;
+    if (m && safePath(m)) {
+      if (/\.(mp4|webm)(\?.*)?$/i.test(m)) { var v = document.createElement("video"); v.src = m; v.muted = true; v.loop = true; v.autoplay = true; v.playsInline = true; v.setAttribute("playsinline", ""); v.preload = "metadata"; box.appendChild(v); v.play && v.play().catch(function () {}); }
+      else { var im = new Image(); im.src = m; im.alt = s.title; im.loading = "lazy"; box.appendChild(im); }
+    } else if (window.SVC_SCENE) { box.innerHTML = window.SVC_SCENE(s.title); }
+    return box;
+  }
   function initHome() {
     // بطاقات الخدمات (كل بطاقة تفتح صفحة الأعمال على هذه الخدمة)
     var sel = $("#svcSelect");
     C.services.forEach(function (s) {
       var o = el("option", "", s.title); o.value = s.title; sel.appendChild(o);
       var a = el("a", "svc"); a.href = "works.html?cat=" + encodeURIComponent(s.title);
+      a.appendChild(svcMedia(s));
       a.appendChild(el("div", "ic", s.icon)); a.appendChild(el("h3", "", s.title)); a.appendChild(el("p", "", s.text)); a.appendChild(el("span", "more", "شاهد الأعمال ←"));
       $("#svcGrid").appendChild(a);
     });
