@@ -61,3 +61,6 @@ manifest.webmanifest و sw.js و icons/ (التطبيق)، assets/ (الشعار
    ضع Site URL = https://alfayz-co.github.io/media/gate.html وأضف نفس الرابط وadmin.html في Redirect URLs.
 7) النبضة التلقائية (keepalive.yml) تمنع إيقاف مشروع Supabase المجاني. فعّلها من تبويب Actions في GitHub إن طلب ذلك.
    ملاحظة: GitHub يوقف المهام المجدولة إذا لم يحدث أي نشاط في المستودع 60 يوماً، فشغّلها يدوياً (Run workflow) عند الحاجة.
+
+8) أصوات الأدعية: ضع ملفات mp3 في مجلد audio/ بالأسماء الموجودة في audio/README.txt. بدونها: قارئ حقيقي للآيات، ثم صوت الجهاز.
+9) أزرار البوابة والموقع والرجوع في كل صفحة. إضافة العميل تتم من مشاريعي فقط.

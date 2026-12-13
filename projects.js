@@ -31,6 +31,11 @@
   function num(v) { var n = parseFloat(String(v).replace(/[^\d.]/g, "")); return isFinite(n) ? n : 0; }
   function waPhone(p) { var d = String(p || "").replace(/\D/g, ""); if (d.indexOf("00") === 0) d = d.slice(2); if (d.charAt(0) === "0") d = "966" + d.slice(1); else if (d.length === 9 && d.charAt(0) === "5") d = "966" + d; return d; }
   function httpsUrl(u) { try { var x = new URL(String(u)); return x.protocol === "https:" ? x.href : ""; } catch (e) { return ""; } }
+  function gateBtn() { return h("a", { class: "ib", href: "gate.html", text: "🏠", "aria-label": "البوابة", title: "البوابة" }); }
+  function navRow(backLabel) {
+    return h("div", { class: "navrow" }, backLabel ? h("button", { class: "backb", type: "button", text: backLabel, onclick: function () { location.hash = ""; } }) : null,
+      h("a", { class: "backb", href: "gate.html", text: "🏠 البوابة" }), h("a", { class: "backb", href: "index.html", text: "🌐 الموقع" }));
+  }
   function toast(t) { var x = h("div", { class: "toast", text: t }); document.body.appendChild(x); setTimeout(function () { x.remove(); }, 2400); }
   function uid() { return (crypto.randomUUID ? crypto.randomUUID() : "x" + Date.now() + Math.random().toString(16).slice(2)); }
   function debounce(f, ms) { var t; return function () { var a = arguments; clearTimeout(t); t = setTimeout(function () { f.apply(null, a); }, ms); }; }
@@ -110,7 +115,8 @@
     CUR = null; clear($app);
     var ps = S.projects, col = 0, rem = 0, exp = 0;
     ps.forEach(function (p) { var c = paidSum(p); col += c; rem += Math.max(0, (Number(p.price) || 0) - c); exp += expSum(p); });
-    $app.appendChild(h("div", { class: "tb" }, h("a", { class: "ib", href: "gate.html", "aria-label": "البوابة", text: "›" }), h("h1", { text: "مشاريعي" }), h("button", { class: "ib", type: "button", text: "⚙", "aria-label": "الإعدادات", onclick: openSettings })));
+    $app.appendChild(h("div", { class: "tb" }, gateBtn(), h("h1", { text: "مشاريعي" }), h("button", { class: "ib", type: "button", text: "⚙", "aria-label": "الإعدادات", onclick: openSettings })));
+    $app.appendChild(navRow(null));
     $app.appendChild(h("div", { class: "sum" },
       h("div", { class: "cd" }, h("small", { text: "المحصّل" }), h("b", { class: "ok", text: money(col) })),
       h("div", { class: "cd" }, h("small", { text: "المتبقي عند العملاء" }), h("b", { class: "warn", text: money(rem) })),
@@ -154,8 +160,8 @@
     var isNew = !p; clear($app);
     p = p ? JSON.parse(JSON.stringify(p)) : { id: uid(), name: "", owner: "", company: "", phone: "", city: "", district: "", location: "", lat: null, lng: null, image: "", price: 0, installments: [], expenses: [], notes: "", status: "new" };
     var newFile = null, rows = (p.installments || []).map(function (i) { return { title: i.title, amount: i.amount, due: i.due || "", paid: !!i.paid, paidAt: i.paidAt || "" }; });
-    $app.appendChild(h("div", { class: "tb" }, h("button", { class: "ib", type: "button", text: "›", onclick: function () { history.back(); } }), h("h1", { text: isNew ? "مشروع جديد" : "تعديل المشروع" }), h("span", { class: "ib", text: "" })));
-    var backTop = h("button", { class: "backb", type: "button", text: "→ رجوع لمشاريعي", onclick: function () { location.hash = ""; } });
+    $app.appendChild(h("div", { class: "tb" }, h("button", { class: "ib", type: "button", text: "›", onclick: function () { history.back(); } }), h("h1", { text: isNew ? "مشروع جديد" : "تعديل المشروع" }), gateBtn()));
+    var backTop = navRow("→ رجوع لمشاريعي");
     $app.appendChild(backTop);
     var ph = h("div", { class: "pimg form" }); imgInto(ph, p.image, "📷");
     var file = h("input", { type: "file", accept: "image/*" });
@@ -233,8 +239,8 @@
   // ======================= التفاصيل =======================
   function viewDetail(p) {
     CUR = p; clear($app);
-    $app.appendChild(h("div", { class: "tb" }, h("a", { class: "ib", href: "#", text: "›", onclick: function (e) { e.preventDefault(); location.hash = ""; } }), h("h1", { text: p.name }), h("button", { class: "ib", type: "button", text: "✎", "aria-label": "تعديل", onclick: function () { location.hash = "#edit/" + p.id; } })));
-    $app.appendChild(h("button", { class: "backb", type: "button", text: "→ رجوع لمشاريعي", onclick: function () { location.hash = ""; } }));
+    $app.appendChild(h("div", { class: "tb" }, h("a", { class: "ib", href: "#", text: "›", onclick: function (e) { e.preventDefault(); location.hash = ""; } }), gateBtn(), h("h1", { text: p.name }), h("button", { class: "ib", type: "button", text: "✎", "aria-label": "تعديل", onclick: function () { location.hash = "#edit/" + p.id; } })));
+    $app.appendChild(navRow("→ رجوع لمشاريعي"));
     var ph = h("div", { class: "pimg" }); $app.appendChild(ph); imgInto(ph, p.image);
     var paid = paidSum(p), price = Number(p.price) || 0, exp = expSum(p);
     $app.appendChild(h("div", { class: "cd" }, h("div", { class: "rw" }, h("div", { class: "t" }, h("b", { text: p.owner || "—" }), h("div", { class: "mut", text: [p.company, [p.city, p.district].filter(Boolean).join("، ")].filter(Boolean).join(" · ") })), h("span", { class: "kd " + kindOf(p), text: kindOf(p) === "old" ? "قديم" : "جديد" }), h("span", { class: "st " + STL[status(p)][1], text: STL[status(p)][0] })),

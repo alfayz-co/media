@@ -8,7 +8,7 @@
   function clear(e) { while (e.firstChild) e.removeChild(e.firstChild); }
   function toast(t) { var x = h("div", { class: "toast", text: t }); document.body.appendChild(x); setTimeout(function () { x.remove(); }, 2400); }
   function ar(n) { return String(n).replace(/\d/g, function (d) { return "٠١٢٣٤٥٦٧٨٩"[d]; }); }
-  var tab = "times", audio = null, nav2;
+  var tab = "times", audio = null, nav2; var rec;
 
   // ======================= مواقيت الصلاة =======================
   var PN = [["Fajr", "الفجر"], ["Sunrise", "الشروق"], ["Dhuhr", "الظهر"], ["Asr", "العصر"], ["Maghrib", "المغرب"], ["Isha", "العشاء"]];
@@ -113,7 +113,7 @@
   function go(n) { n = Math.min(604, Math.max(1, n)); if (audio && !window._autoplay) { audio.pause(); } playing = window._autoplay ? true : false; cur = n; LS.set("is_page", n); viewQuran(); window.scrollTo(0, 0); }
   function attachSwipe(el, pg) { var x0 = null; el.addEventListener("touchstart", function (e) { x0 = e.touches[0].clientX; }, { passive: true }); el.addEventListener("touchend", function (e) { if (x0 == null) return; var dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 70) go(dx > 0 ? pg + 1 : pg - 1); }); }
   function viewIndex() {
-    clear($app); $app.appendChild(h("div", { class: "tb" }, h("button", { class: "ib", type: "button", text: "›", onclick: viewQuran }), h("h1", { text: "الفهرس" }), h("span", { class: "ib", text: "" })));
+    clear($app); $app.appendChild(h("div", { class: "tb" }, h("button", { class: "ib", type: "button", text: "›", onclick: viewQuran }), h("h1", { text: "الفهرس" }), h("a", { class: "ib", href: "gate.html", text: "🏠", "aria-label": "البوابة" })));
     var mode = "s", box = h("div"), chips = h("div", { class: "chips" }), pin = h("input", { type: "number", inputmode: "numeric", min: "1", max: "604", placeholder: "اذهب لصفحة (1-604)" });
     pin.addEventListener("keydown", function (e) { if (e.key === "Enter" && +pin.value >= 1 && +pin.value <= 604) go(+pin.value); });
     function draw() {
@@ -140,21 +140,49 @@
     ["الطعام", [["قبل الأكل", "بِسْمِ اللَّهِ", ""], ["بعد الأكل", "الْحَمْدُ لِلَّهِ الَّذِي أَطْعَمَنِي هَٰذَا وَرَزَقَنِيهِ مِنْ غَيْرِ حَوْلٍ مِنِّي وَلَا قُوَّةٍ", ""]]],
     ["أدعية من القرآن", [["حسنة الدنيا والآخرة", "رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ", "البقرة: 201"], ["الثبات على الهداية", "رَبَّنَا لَا تُزِغْ قُلُوبَنَا بَعْدَ إِذْ هَدَيْتَنَا وَهَبْ لَنَا مِن لَّدُنكَ رَحْمَةً إِنَّكَ أَنتَ الْوَهَّابُ", "آل عمران: 8"], ["شرح الصدر", "رَبِّ اشْرَحْ لِي صَدْرِي وَيَسِّرْ لِي أَمْرِي", "طه: 25-26"], ["زيادة العلم", "رَّبِّ زِدْنِي عِلْمًا", "طه: 114"], ["الذرية الصالحة", "رَبَّنَا هَبْ لَنَا مِنْ أَزْوَاجِنَا وَذُرِّيَّاتِنَا قُرَّةَ أَعْيُنٍ وَاجْعَلْنَا لِلْمُتَّقِينَ إِمَامًا", "الفرقان: 74"], ["الاستغفار", "رَبَّنَا ظَلَمْنَا أَنفُسَنَا وَإِن لَّمْ تَغْفِرْ لَنَا وَتَرْحَمْنَا لَنَكُونَنَّ مِنَ الْخَاسِرِينَ", "الأعراف: 23"], ["دعاء يونس", "لَّا إِلَٰهَ إِلَّا أَنتَ سُبْحَانَكَ إِنِّي كُنتُ مِنَ الظَّالِمِينَ", "الأنبياء: 87"]]]
   ];
+  // آيات الأدعية القرآنية تُقرأ بصوت قارئ حقيقي: [سورة، من آية، إلى آية]
+  var QREF = { "0_0": [2, 255, 255], "3_2": [43, 13, 14], "5_0": [2, 201, 201], "5_1": [3, 8, 8], "5_2": [20, 25, 26], "5_3": [20, 114, 114], "5_4": [25, 74, 74], "5_5": [7, 23, 23], "5_6": [21, 87, 87] };
+  var dAudio = null, dToken = 0;
+  function stopDua() { dToken++; if (dAudio) { try { dAudio.pause(); } catch (e) {} dAudio = null; } if ("speechSynthesis" in window) speechSynthesis.cancel(); }
   function speak(t) {
     if (!("speechSynthesis" in window)) { toast("جهازك لا يدعم القراءة الصوتية"); return; }
     speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(t); u.lang = "ar-SA"; u.rate = 0.8;
     var v = speechSynthesis.getVoices().filter(function (x) { return /^ar/i.test(x.lang); })[0]; if (v) u.voice = v; else toast("لا يوجد صوت عربي مثبت على جهازك");
     speechSynthesis.speak(u);
   }
+  function ayahNo(s, a) {
+    var k = "is_an_" + s + "_" + a, c = LS.get(k, 0); if (c) return Promise.resolve(c);
+    return fetch("https://api.alquran.cloud/v1/ayah/" + s + ":" + a).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) { LS.set(k, j.data.number); return j.data.number; });
+  }
+  function playAyat(q, fallback) {
+    var tk = ++dToken, nums = []; for (var a = q[1]; a <= q[2]; a++) nums.push(a);
+    Promise.all(nums.map(function (a) { return ayahNo(q[0], a); })).then(function (list) {
+      var i = 0; (function next() {
+        if (tk !== dToken || i >= list.length) return;
+        dAudio = new Audio("https://cdn.islamic.network/quran/audio/128/" + LS.get("is_rec", "ar.alafasy") + "/" + list[i++] + ".mp3");
+        dAudio.onended = next; dAudio.onerror = function () { if (tk === dToken) fallback(); };
+        dAudio.play().catch(function () { if (tk === dToken) fallback(); });
+      })();
+    }).catch(function () { if (tk === dToken) fallback(); });
+  }
+  // الأولوية: ملف صوت حقيقي في مجلد audio، ثم قارئ للآيات القرآنية، ثم صوت الجهاز
+  function playDua(key, text) {
+    stopDua(); var tk = dToken, q = QREF[key];
+    var fb = function () { if (tk !== dToken) return; if (q) playAyat(q, function () { speak(text); }); else speak(text); };
+    dAudio = new Audio("audio/" + key + ".mp3");
+    dAudio.onerror = fb; dAudio.play().catch(fb);
+  }
   function viewDuas() {
     clear($app); var mine = LS.get("is_mine", []);
-    $app.appendChild(h("div", { class: "tb" }, h("a", { class: "ib", href: "gate.html", text: "›" }), h("h1", { text: "الأدعية" }), h("span", { class: "ib", text: "" })));
+    $app.appendChild(h("div", { class: "tb" }, h("a", { class: "ib", href: "gate.html", text: "›" }), h("h1", { text: "الأدعية" }), h("a", { class: "ib", href: "gate.html", text: "🏠", "aria-label": "البوابة" })));
     $app.appendChild(h("p", { class: "mut", text: "القراءة الصوتية بصوت جهازك (يلزم صوت عربي مثبّت). راجع النصوص من مصادر موثوقة، ويمكنك إضافة أدعيتك." }));
+    var rsel = h("select"); RECS.forEach(function (r) { rsel.appendChild(h("option", { value: r[0], text: "القارئ: " + r[1], selected: r[0] === LS.get("is_rec", "ar.alafasy") })); }); rsel.addEventListener("change", function () { LS.set("is_rec", rsel.value); rec = rsel.value; });
+    $app.appendChild(rsel);
     var cats = DUAS.concat(mine.length ? [["أدعيتي", mine.map(function (m) { return [m.t, m.x, ""]; })]] : []), chips = h("div", { class: "chips" }), box = h("div"), idx = 0;
     function draw() {
-      clear(box); cats[idx][1].forEach(function (d, i) {
+      clear(box); var cidx = idx; cats[idx][1].forEach(function (d, i) {
         var c = h("div", { class: "cd dua up" }, h("b", { text: d[0] }), h("div", { class: "tx", text: d[1] }), d[2] ? h("div", { class: "src", text: d[2] }) : null,
-          h("div", { class: "a" }, h("button", { class: "btn2", type: "button", text: "🔊 استماع", onclick: function () { speak(d[1]); } }), h("button", { class: "btn2", type: "button", text: "⏹", onclick: function () { if ("speechSynthesis" in window) speechSynthesis.cancel(); } }), h("button", { class: "btn2", type: "button", text: "نسخ", onclick: function () { (navigator.clipboard ? navigator.clipboard.writeText(d[1]) : Promise.reject()).then(function () { toast("تم النسخ"); }).catch(function () {}); } })));
+          h("div", { class: "a" }, h("button", { class: "btn2", type: "button", text: "🔊 استماع", onclick: function () { playDua(cidx + "_" + i, d[1]); } }), h("button", { class: "btn2", type: "button", text: "⏹", onclick: stopDua }), h("button", { class: "btn2", type: "button", text: "نسخ", onclick: function () { (navigator.clipboard ? navigator.clipboard.writeText(d[1]) : Promise.reject()).then(function () { toast("تم النسخ"); }).catch(function () {}); } })));
         c.style.animationDelay = Math.min(i, 8) * 0.05 + "s"; c.style.marginBottom = "10px"; box.appendChild(c);
       });
     }
@@ -173,6 +201,7 @@
   }
   nav2 = h("div", { class: "nav2" });
   [["times", "🕌", "المواقيت"], ["quran", "📖", "المصحف"], ["duas", "🤲", "الأدعية"]].forEach(function (t) { var b = h("button", { type: "button", "data-t": t[0], onclick: function () { show(t[0]); } }, h("span", { text: t[1] }), t[2]); nav2.appendChild(b); });
+  nav2.appendChild(h("a", { class: "gt", href: "gate.html" }, h("span", { text: "🏠" }), "البوابة")); nav2.appendChild(h("a", { class: "gt", href: "index.html" }, h("span", { text: "🌐" }), "الموقع"));
   document.body.appendChild(nav2);
   show(location.hash === "#quran" ? "quran" : location.hash === "#duas" ? "duas" : "times");
   if ("serviceWorker" in navigator) addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
