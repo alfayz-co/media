@@ -92,20 +92,28 @@
       });
       fit(body); window.addEventListener("resize", function () { fit(body); });
       queue = ays; spans.forEach(function (s) { s._q = 1; }); body._sp = spans;
-      pp.onclick = function () { if (playing) stop(); else play(0); };
+      pp.onclick = function () { if (playing) stop(); else if (audio && audio.src && !audio.ended && qi >= 0 && qi < queue.length && audio.currentTime > 0) { playing = true; pp.textContent = "⏸"; hl(qi); audio.play().catch(function () {}); } else play(0); };
       attachSwipe(paper, pg);
       if (playing && qi >= 0) hl(qi);
       if (window._autoplay) { window._autoplay = false; play(0); }
     }).catch(function () { body.textContent = "تعذر تحميل الصفحة. تحقق من الإنترنت (الصفحات التي فتحتها سابقاً تعمل بدون نت)."; });
     function hl(i) { var sp = body._sp || []; sp.forEach(function (s, k) { s.classList.toggle("hl", k === i); }); }
     function stop() { playing = false; if (audio) audio.pause(); pp.textContent = "▶"; hl(-1); }
+    // تشغيل متواصل: آية بعد آية وصفحة بعد صفحة حتى نهاية المصحف. الخطأ المؤقت لا يوقف التلاوة (إعادة محاولة ثم تخطٍّ).
+    var tries = 0;
+    function url(a) { return ayahUrl(rec, a.surah.number, a.numberInSurah, a.number); }
+    function preload(k) { var a = queue[k]; if (!a) return; try { var p = new Audio(); p.preload = "auto"; p.src = url(a); } catch (e) {} }
+    function next() { if (qi + 1 < queue.length) play(qi + 1); else if (cur < 604) { window._autoplay = true; go(cur + 1); } else stop(); }
     function play(i) {
-      if (!queue.length) return; playing = true; qi = i; pp.textContent = "⏸"; hl(i);
-      var a = queue[i]; if (!audio) audio = new Audio(); audio.src = ayahUrl(rec, a.surah.number, a.numberInSurah, a.number);
+      if (!queue.length) return; playing = true; qi = i; pp.textContent = "⏸"; hl(i); tries = 0;
+      var a = queue[i]; if (!audio) { audio = new Audio(); audio.preload = "auto"; }
+      audio.src = url(a);
       title.textContent = a.surah.name + " · آية " + ar(a.numberInSurah);
-      audio.onended = function () { if (qi + 1 < queue.length) play(qi + 1); else if (cur < 604) { window._autoplay = true; go(cur + 1); } else stop(); };
-      audio.onerror = function () { stop(); toast("تعذر تشغيل الصوت. تحقق من الإنترنت."); };
-      audio.play().catch(function () { stop(); });
+      audio.onended = next;
+      audio.onerror = function () { if (!playing) return; if (tries++ < 1) { var at = audio.currentTime; setTimeout(function () { if (playing) { audio.src = url(a) + (/\?/.test(url(a)) ? "&" : "?") + "r=" + Date.now(); audio.play().catch(function () {}); } }, 700); } else { toast("تعذر تشغيل آية، ننتقل للتالية"); next(); } };
+      audio.play().catch(function (e) { if (e && e.name === "NotAllowedError") stop(); });
+      preload(i + 1); if (i + 2 >= queue.length && cur < 604) getPage(cur + 1).catch(function () {});
+      try { if ("mediaSession" in navigator) { navigator.mediaSession.metadata = new MediaMetadata({ title: a.surah.name + " · آية " + a.numberInSurah, artist: "المصحف · الفايز" }); navigator.mediaSession.setActionHandler("play", function () { audio.play(); playing = true; pp.textContent = "⏸"; }); navigator.mediaSession.setActionHandler("pause", function () { stop(); }); navigator.mediaSession.setActionHandler("nexttrack", next); navigator.mediaSession.setActionHandler("previoustrack", function () { play(Math.max(0, qi - 1)); }); } } catch (e) {}
     }
   }
   // يضبط حجم الخط ليملأ الصفحة دون تمرير
