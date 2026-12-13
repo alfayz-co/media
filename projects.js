@@ -158,7 +158,7 @@
   // ======================= النموذج =======================
   function viewForm(p) {
     var isNew = !p; clear($app);
-    p = p ? JSON.parse(JSON.stringify(p)) : { id: uid(), name: "", owner: "", company: "", phone: "", city: "", district: "", location: "", lat: null, lng: null, image: "", price: 0, installments: [], expenses: [], notes: "", status: "new" };
+    p = p ? JSON.parse(JSON.stringify(p)) : { id: uid(), name: "", owner: "", company: "", phone: "", city: "", district: "", location: "", lat: null, lng: null, image: "", price: 0, installments: [], expenses: [], notes: "", status: "new", progress: 0, stage: "", drive_url: "", client_code: "" };
     var newFile = null, rows = (p.installments || []).map(function (i) { return { title: i.title, amount: i.amount, due: i.due || "", paid: !!i.paid, paidAt: i.paidAt || "" }; });
     $app.appendChild(h("div", { class: "tb" }, h("button", { class: "ib", type: "button", text: "›", onclick: function () { history.back(); } }), h("h1", { text: isNew ? "مشروع جديد" : "تعديل المشروع" }), gateBtn()));
     var backTop = navRow("→ رجوع لمشاريعي");
@@ -216,6 +216,16 @@
     if (rows.length) drawRows(); else if (!isNew) drawRows();
     var notes = h("textarea", { maxlength: 2000 }); notes.value = p.notes || ""; notes.addEventListener("input", function () { p.notes = notes.value; });
     $app.appendChild(h("label", { class: "lbl" }, "ملاحظات", notes));
+    // ---- بوابة العميل: نسبة الإنجاز والمرحلة ورابط درايف وكود الدخول ----
+    $app.appendChild(h("div", { class: "sec2", text: "بوابة العميل" }));
+    var pr = h("input", { type: "range", min: 0, max: 100, step: 5, value: +p.progress || 0 }), pro = h("b", { text: (+p.progress || 0) + "%" });
+    pr.addEventListener("input", function () { p.progress = +pr.value; pro.textContent = pr.value + "%"; });
+    $app.appendChild(h("label", { class: "lbl" }, "نسبة إنجاز المشروع الظاهرة للعميل", h("div", { class: "rw" }, pr, pro)));
+    $app.appendChild(fld("المرحلة الحالية (مثال: التصوير، المونتاج، التسليم)", "stage"));
+    var dv = h("input", { value: p.drive_url || "", placeholder: "https://drive.google.com/...", dir: "ltr", maxlength: 400 }); dv.addEventListener("input", function () { p.drive_url = dv.value.trim(); });
+    $app.appendChild(h("label", { class: "lbl" }, "رابط مجلد صور وفيديوهات المشروع على جوجل درايف (اجعل المشاركة «أي شخص لديه الرابط»)", dv));
+    var cc = h("input", { value: p.client_code || "", readonly: "readonly", dir: "ltr", placeholder: "اضغط توليد" });
+    $app.appendChild(h("label", { class: "lbl" }, "كود ربط حساب العميل بالمشروع", h("div", { class: "rw" }, cc, h("button", { class: "btn2", type: "button", text: "توليد كود", onclick: function () { p.client_code = genCode(); cc.value = p.client_code; } }))));
     var msg = h("div", { class: "saved" });
     var save = h("button", { class: "btn block", type: "button", text: "حفظ المشروع", onclick: function () {
       if (!p.name.trim()) { msg.className = "saved bad"; msg.textContent = "اكتب اسم المشروع."; return; }
@@ -223,6 +233,7 @@
       if (rows.length && Math.round(s) !== Math.round(t)) { msg.className = "saved bad"; msg.textContent = "مجموع الدفعات لا يساوي سعر المشروع."; return; }
       p.price = t; p.installments = rows.map(function (r) { return { title: r.title || "دفعة", amount: Number(r.amount) || 0, due: r.due || "", paid: !!r.paid, paidAt: r.paidAt || "" }; });
       if (p.phone && !/^[\d+\s-]{7,20}$/.test(p.phone)) { msg.className = "saved bad"; msg.textContent = "رقم العميل غير صحيح."; return; }
+      if (p.drive_url && !/^https:\/\/(drive|docs)\.google\.com\//i.test(p.drive_url)) { msg.className = "saved bad"; msg.textContent = "رابط درايف يجب أن يبدأ بـ https://drive.google.com/"; return; }
       if (p.location && !httpsUrl(p.location)) { msg.className = "saved bad"; msg.textContent = "رابط الموقع يجب أن يبدأ بـ https://"; return; }
       save.disabled = true; msg.className = "saved"; msg.textContent = "جارٍ الحفظ...";
       var up = newFile ? shrink(newFile, 1200).then(function (b) { var path = "p/" + p.id + "-" + Date.now() + ".jpg"; return AUTH.upload(path, b).then(function () { var old = p.image; p.image = path; return old; }); }) : Promise.resolve(null);
@@ -234,7 +245,9 @@
     $app.appendChild(msg); $app.appendChild(save);
     $app.appendChild(h("button", { class: "btn ghost block", type: "button", text: "→ رجوع لمشاريعي", onclick: function () { location.hash = ""; } }));
   }
-  function pickFields(p) { var o = {}; ["name", "owner", "company", "phone", "city", "district", "location", "lat", "lng", "image", "price", "installments", "expenses", "notes", "status"].forEach(function (k) { o[k] = p[k]; }); return o; }
+  function genCode() { var a = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", o = "", r = new Uint8Array(10); crypto.getRandomValues(r); for (var i = 0; i < 10; i++) o += a[r[i] % a.length]; return o; }
+  function pickFields(p) { var o = {}; ["name", "owner", "company", "phone", "city", "district", "location", "lat", "lng", "image", "price", "installments", "expenses", "notes", "status"].forEach(function (k) { o[k] = p[k]; }); if ((+p.progress || 0) > 0 || p.stage || p.drive_url || p.client_code) { o.progress = +p.progress || 0; o.stage = p.stage || ""; o.drive_url = p.drive_url || ""; o.client_code = p.client_code || ""; }
+    return o; }
 
   // ======================= التفاصيل =======================
   function viewDetail(p) {
@@ -252,6 +265,13 @@
     $app.appendChild(acts);
     if (p.lat != null && p.lng != null && isFinite(p.lat) && isFinite(p.lng)) {
       $app.appendChild(h("iframe", { class: "map", loading: "lazy", referrerpolicy: "no-referrer", title: "موقع المشروع", src: "https://maps.google.com/maps?q=" + (+p.lat) + "," + (+p.lng) + "&z=16&output=embed" }));
+    }
+    // بوابة العميل: الكود وإرسال بيانات الدخول
+    if (p.client_code) {
+      var cl = location.href.replace(/projects\.html.*$/, "client.html");
+      var cm = "أهلاً " + (p.owner || "") + "،\nتقدر تتابع مشروعك «" + p.name + "» ودفعاتك وصور المشروع من بوابة العملاء:\n" + cl + "\nسجّل حساب (بريد أو اسم مستخدم) ثم أدخل كود المشروع: " + p.client_code;
+      $app.appendChild(h("div", { class: "cd" }, h("div", { class: "rw" }, h("div", { class: "t" }, h("b", { text: "بوابة العميل" }), h("div", { class: "mut", text: "الكود: " + p.client_code + (p.client_uid ? " · العميل ربط حسابه ✓" : " · لم يُربط بعد") + (p.progress ? " · الإنجاز " + p.progress + "%" : "") }))),
+        h("div", { class: "act" }, p.phone ? h("a", { class: "wa", href: "https://wa.me/" + waPhone(p.phone) + "?text=" + encodeURIComponent(cm), target: "_blank", rel: "noopener", text: "إرسال بيانات الدخول" }) : null, h("button", { type: "button", text: "نسخ الرسالة", onclick: function () { if (navigator.clipboard) navigator.clipboard.writeText(cm).then(function () { toast("تم النسخ"); }); } }))));
     }
     var tabs = h("div", { class: "tabs" }), body = h("div");
     [["pay", "الدفعات"], ["exp", "المصروفات"], ["note", "ملاحظات"]].forEach(function (t) { tabs.appendChild(h("button", { type: "button", class: TAB === t[0] ? "on" : "", text: t[1], onclick: function () { TAB = t[0]; viewDetail(p); } })); });

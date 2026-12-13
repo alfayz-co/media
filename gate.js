@@ -9,7 +9,13 @@
   } catch (e) {}
   if ("serviceWorker" in navigator) addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
 
-  function show(on) { loginBox.hidden = on; tiles.hidden = !on; $("#hello").textContent = on ? "أهلاً بك" : "بوابة الفايز"; if (on) summary(); }
+  var OWNER = "kemo.alfayz@gmail.com";
+  // العدّادات على بطاقتي المحادثات والزوار (تتجاهل الخطأ إن لم يُشغَّل ملف SQL)
+  function live() {
+    AUTH.api("/rest/v1/chat_threads?select=unread").then(function (r) { var n = r.reduce(function (s, x) { return s + (x.unread || 0); }, 0); var b = $("#cBdg"); b.hidden = !n; b.textContent = n; $("#cSub").textContent = n ? n + " رسالة جديدة بانتظارك" : r.length + " محادثة"; }).catch(function () {});
+    AUTH.api("/rest/v1/visits?select=last_seen&last_seen=gte." + new Date(Date.now() - 120000).toISOString()).then(function (r) { $("#vSub").textContent = r.length ? r.length + " في الموقع الآن" : "لا أحد في الموقع الآن"; }).catch(function () {});
+  }
+  function show(on) { loginBox.hidden = on; tiles.hidden = !on; $("#hello").textContent = on ? "أهلاً بك" : "بوابة الفايز"; if (on) { summary(); live(); } }
   // ملخص صغير على بطاقة المشاريع (يتجاهل الخطأ إن لم يُشغَّل ملف SQL بعد)
   function summary() {
     AUTH.api("/rest/v1/projects?select=price,installments").then(function (rows) {
@@ -21,7 +27,7 @@
   function go() {
     msg.textContent = "جارٍ الدخول..."; $("#loginBtn").disabled = true;
     AUTH.login($("#email").value.trim(), $("#pass").value, $("#remember").checked)
-      .then(function () { msg.textContent = ""; show(true); })
+      .then(function (u) { if (u && u.email && u.email.toLowerCase() !== OWNER) { AUTH.logout(); throw new Error("هذه البوابة لصاحب الشركة فقط. العملاء يدخلون من بوابة العملاء."); } msg.textContent = ""; show(true); })
       .catch(function (e) { msg.textContent = e.message; })
       .then(function () { $("#loginBtn").disabled = false; });
   }

@@ -87,3 +87,5 @@
 .navrow{display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 8px}.navrow .backb{margin:0;text-decoration:none;padding:7px 14px;font-size:14px}
 
 .tb{top:46px}
+
+.sec2{margin:18px 2px 4px;font-weight:800;color:var(--ac2)}

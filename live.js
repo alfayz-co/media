@@ -1,0 +1,58 @@
+/* محادثة مباشرة مع الفريق داخل نافذة المساعد */
+(function () {
+  "use strict";
+  var C = window.CONFIG || {}, U = (C.supabaseUrl || "").replace(/\/+$/, ""), K = C.supabaseKey || "";
+  var chat = document.getElementById("chat"); if (!chat || !U || !K) return;
+  var head = chat.querySelector("header"), msgs = document.getElementById("msgs"), quick = document.getElementById("quick"), form = document.getElementById("chatForm");
+  function el(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
+  function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} return null; }
+  function rid(n) { var a = new Uint8Array(n); crypto.getRandomValues(a); return Array.prototype.map.call(a, function (b) { return ("0" + b.toString(16)).slice(-2); }).join(""); }
+  function rpc(fn, body) {
+    return fetch(U + "/rest/v1/rpc/" + fn, { method: "POST", headers: { apikey: K, Authorization: "Bearer " + K, "Content-Type": "application/json" }, body: JSON.stringify(body) })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
+  }
+  var tid = ls("alf_tid"), sec = ls("alf_ts"), after = +(ls("alf_after") || 0), timer = null, on = false;
+  var box = el("div", "live"); box.hidden = true;
+  var list = el("div", "msgs live-list"), lform = el("form", "live-form"), lin = el("input"), lbtn = el("button", "btn small", "إرسال");
+  lin.maxLength = 1000; lin.placeholder = "اكتب رسالتك..."; lin.autocomplete = "off"; lbtn.type = "submit"; lform.appendChild(lin); lform.appendChild(lbtn);
+  var intro = el("form", "live-intro"), nm = el("input"), ph = el("input"), go = el("button", "btn small", "ابدأ المحادثة");
+  nm.placeholder = "اسمك"; nm.maxLength = 60; nm.autocomplete = "name"; ph.placeholder = "رقم جوالك (اختياري)"; ph.maxLength = 20; ph.type = "tel"; ph.dir = "ltr"; ph.inputMode = "tel"; go.type = "submit";
+  intro.appendChild(el("p", "", "سيرد عليك أحد فريقنا هنا. اترك اسمك ورقمك لنتواصل معك لو غبت.")); intro.appendChild(nm); intro.appendChild(ph); intro.appendChild(go);
+  var note = el("p", "live-note", ""); box.appendChild(intro); box.appendChild(list); box.appendChild(note); box.appendChild(lform);
+  chat.insertBefore(box, form);
+  var tog = el("button", "live-tog", "💬 تحدث مع موظف"); tog.type = "button"; head.insertBefore(tog, head.querySelector("button"));
+
+  function setMode(live) {
+    on = live; box.hidden = !live; msgs.hidden = live; quick.hidden = live; form.hidden = live;
+    tog.textContent = live ? "🤖 المساعد الآلي" : "💬 تحدث مع موظف";
+    head.querySelector("b").textContent = live ? "محادثة مباشرة" : "المساعد";
+    clearInterval(timer);
+    if (live) { var has = !!(tid && sec); intro.hidden = has; list.hidden = !has; lform.hidden = !has; if (has) { poll(); timer = setInterval(poll, 4000); lin.focus(); } else nm.focus(); }
+  }
+  function add(m) {
+    if (m.id <= after) return; after = m.id; ls("alf_after", String(after));
+    list.appendChild(el("div", "m " + (m.sender === "v" ? "me" : "bot"), m.body)); list.scrollTop = list.scrollHeight;
+  }
+  function poll() {
+    if (!tid || chat.hidden) return;
+    rpc("chat_poll", { p_tid: tid, p_secret: sec, p_after: after }).then(function (rows) { rows.forEach(add); }).catch(function () {});
+  }
+  function send(text, name, phone) {
+    note.textContent = "";
+    return rpc("chat_send", { p_tid: tid, p_secret: sec, p_name: name || ls("alf_tn") || "", p_phone: phone || ls("alf_tp") || "", p_body: text })
+      .then(function () { poll(); }).catch(function () { note.textContent = "تعذر الإرسال، حاول بعد قليل أو تواصل واتساب."; });
+  }
+  intro.addEventListener("submit", function (e) {
+    e.preventDefault(); if (!nm.value.trim()) { nm.focus(); return; }
+    tid = rid(14); sec = rid(16); ls("alf_tid", tid); ls("alf_ts", sec); ls("alf_tn", nm.value.trim()); ls("alf_tp", ph.value.trim()); after = 0; ls("alf_after", "0");
+    intro.hidden = true; list.hidden = false; lform.hidden = false; list.textContent = "";
+    list.appendChild(el("div", "m bot", "أهلاً " + nm.value.trim() + " 👋 اكتب رسالتك وسنرد عليك هنا في أقرب وقت."));
+    timer = setInterval(poll, 4000); lin.focus();
+  });
+  lform.addEventListener("submit", function (e) { e.preventDefault(); var v = lin.value.trim(); if (!v) return; lin.value = ""; send(v); });
+  tog.addEventListener("click", function () { setMode(!on); });
+  document.getElementById("chatClose").addEventListener("click", function () { clearInterval(timer); on = on; });
+  document.getElementById("chatFab").addEventListener("click", function () { if (on) { poll(); clearInterval(timer); timer = setInterval(poll, 4000); } });
+  // رسائل سابقة عند العودة
+  if (tid && sec) { rpc("chat_poll", { p_tid: tid, p_secret: sec, p_after: 0 }).then(function (rows) { list.textContent = ""; after = 0; rows.forEach(add); }).catch(function () {}); }
+})();

@@ -346,3 +346,15 @@ nav a.on::after{content:"";position:absolute;inset:auto 0 -6px 0;height:2px;bord
 .scn .ap{transform-origin:50% 50%;animation:scap 6s ease-in-out infinite}@keyframes scap{0%,100%{transform:rotate(0) scale(1)}50%{transform:rotate(60deg) scale(.7)}}
 .scn .rc{animation:scrc 1.2s steps(2,end) infinite}@keyframes scrc{50%{opacity:.15}}
 @media (prefers-reduced-motion:reduce){.scn *{animation:none!important;opacity:1}.scn .rg{opacity:0}}
+
+/* ===== محادثة مباشرة ===== */
+.chat header{gap:8px}.live-tog{margin-inline-start:auto;background:rgba(0,0,0,.22);border:1px solid rgba(0,0,0,.35);color:inherit;font-weight:700;border-radius:99px;padding:4px 10px;font:inherit;font-size:12px;cursor:pointer}
+.live{display:flex;flex-direction:column;flex:1;min-height:0}
+.live[hidden],.live-intro[hidden],.live-list[hidden],.live-form[hidden]{display:none}
+.live-list{flex:1;overflow:auto}
+.live-form{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line)}.live-form input{flex:1;min-width:0}
+.live-intro{display:grid;gap:10px;padding:14px;align-content:start}.live-intro p{margin:0;color:var(--mut);font-size:14px}
+.live-note{margin:0;padding:0 12px;color:#ff7a6b;font-size:12px;min-height:0}
+.foot-note{color:var(--mut);font-size:12px;margin:8px 0 0}
+.clk{color:var(--ac2);margin-inline-start:14px;text-decoration:underline}
+.chat header b{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.live-tog{white-space:nowrap;flex-shrink:0;margin-inline-start:0}

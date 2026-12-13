@@ -26,3 +26,8 @@
 
 .tile .tx{min-width:0}.tile small{line-height:1.5}
 @media (max-width:420px){.tile{padding:14px}.tile .gi{width:48px;height:48px;font-size:28px}.tile b{font-size:calc(18px*var(--fs,1))}}
+
+.tile.t4{border-color:rgba(64,156,255,.45);background:linear-gradient(135deg,rgba(64,156,255,.12),var(--bg2))}
+.tile.t5{border-color:rgba(190,120,255,.4);background:linear-gradient(135deg,rgba(190,120,255,.10),var(--bg2))}
+.bdg{min-width:24px;height:24px;border-radius:99px;background:#ff5a4a;color:#fff;font-size:13px;font-weight:800;display:grid;place-items:center;padding:0 7px;animation:glow 2s infinite}
+.bdg[hidden]{display:none}
