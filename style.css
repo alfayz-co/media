@@ -303,3 +303,12 @@ nav a.on::after{content:"";position:absolute;inset:auto 0 -6px 0;height:2px;bord
 .auth-box h2{margin:0}.auth-box input{background:var(--bg);border:1px solid var(--line);color:var(--tx);border-radius:12px;padding:12px 14px;font:inherit}
 .linkbtn{background:none;border:0;color:var(--ac2);text-decoration:underline;padding:6px 0;justify-self:start}
 .msg{color:var(--ac2);min-height:1.4em;margin:0}
+
+/* ===== الشريط العلوي: الشعار والاسم يظهران عند النزول فقط ===== */
+.top .brand{opacity:0;transform:translateY(-8px);pointer-events:none;transition:opacity .35s,transform .35s}
+.top.scrolled .brand{opacity:1;transform:none;pointer-events:auto}
+/* ===== شعار الواجهة: ينبض مع كلمة ALFAYZ ===== */
+.orbit .mark{animation:fx-pulse 2.4s ease-in-out infinite}
+.orbit .wm{position:absolute;z-index:3;bottom:9%;left:0;right:0;text-align:center;font:900 calc(clamp(22px,4.2vw,44px)*var(--ss,1))/1 "Montserrat","Inter","Cairo",sans-serif;letter-spacing:.28em;padding-inline-start:.28em;color:#f0c27a;text-shadow:0 0 18px rgba(240,194,122,.55);direction:ltr;animation:wmpulse 2.4s ease-in-out infinite}
+@keyframes wmpulse{0%,100%{opacity:.85;transform:scale(1)}50%{opacity:1;transform:scale(1.08);text-shadow:0 0 30px rgba(240,194,122,.9)}}
+@media (prefers-reduced-motion:reduce){.orbit .wm,.orbit .mark{animation:none!important}}
