@@ -333,29 +333,58 @@
   // ======================= المطالبة: رسالة نصية / PDF =======================
   function bankText() { var b = S.settings.bank || {}; var l = []; if (b.bank) l.push("البنك: " + b.bank); if (b.holder) l.push("اسم الحساب: " + b.holder); if (b.iban) l.push("الآيبان: " + b.iban); return l.join(" · "); }
   function fill(t, v) { return t.replace(/\{([^}]+)\}/g, function (m, k) { return v[k] != null ? v[k] : m; }); }
-  function vars(p, idxs, due) {
-    var ins = p.installments, sel = idxs.map(function (i) { return ins[i]; }), amt = sel.reduce(function (a, i) { return a + (Number(i.amount) || 0); }, 0), price = Number(p.price) || 0;
-    var names = idxs.map(function (i) { return "الدفعة " + (ORD[i] || (i + 1)) + (ins[i].title ? " (" + ins[i].title + ")" : ""); });
-    return { "الاسم": p.owner || p.company || "العميل", "المشروع": p.name, "الدفعة": names.join(" و"), "المبلغ": money(amt), "الموعد": fdate(due), "المتبقي": money(Math.max(0, price - paidSum(p) - amt)), "الإجمالي": money(price), "بيانات التحويل": bankText(), _amt: amt };
+  // gs = [{ p: مشروع, idxs: [أرقام الدفعات المطلوبة] }] ويمكن أن تشمل أكثر من مشروع لنفس العميل
+  function vars(gs, due) {
+    var amt = 0, price = 0, paid = 0, names = [], nm = [];
+    gs.forEach(function (g) {
+      var ins = g.p.installments; price += Number(g.p.price) || 0; paid += paidSum(g.p); if (nm.indexOf(g.p.name) < 0) nm.push(g.p.name);
+      g.idxs.forEach(function (i) { amt += Number(ins[i].amount) || 0; names.push("الدفعة " + (ORD[i] || (i + 1)) + (ins[i].title ? " (" + ins[i].title + ")" : "") + (gs.length > 1 ? " من مشروع " + g.p.name : "")); });
+    });
+    var p = gs[0].p;
+    return { "الاسم": p.owner || p.company || "العميل", "المشروع": nm.join(" و"), "الدفعة": names.join(" و"), "المبلغ": money(amt), "الموعد": fdate(due), "المتبقي": money(Math.max(0, price - paid - amt)), "الإجمالي": money(price), "بيانات التحويل": bankText(), _amt: amt, _price: price, _paid: paid };
+  }
+  // مشاريع أخرى لنفس العميل: نفس رقم الجوال، أو نفس الاسم عند غياب الرقم
+  function sameClient(a, b) {
+    var pa = String(a.phone || "").replace(/\D/g, "").slice(-9), pb = String(b.phone || "").replace(/\D/g, "").slice(-9);
+    if (pa && pb) return pa === pb;
+    return !!(a.owner && b.owner && a.owner.trim() === b.owner.trim());
   }
   function openClaim(p, first) {
-    var ins = p.installments, checks = [], due = h("input", { type: "date", value: ins[first].due || today() }), mode = "msg";
-    var chosen = [first], list = h("div");
-    ins.forEach(function (i, idx) { if (i.paid) return; var c = h("input", { type: "checkbox", checked: idx === first }); c.addEventListener("change", function () { chosen = ins.map(function (_, k) { return k; }).filter(function (k) { return checks[k] && checks[k].checked; }); render(); }); checks[idx] = c; list.appendChild(h("label", { class: "rad" }, c, h("span", { text: "الدفعة " + (ORD[idx] || idx + 1) + " · " + money(i.amount) + " · " + fdate(i.due) }))); });
+    var ins = p.installments, due = h("input", { type: "date", value: ins[first].due || today() }), mode = "msg";
+    var others = S.projects.filter(function (x) { return x.id !== p.id && sameClient(p, x) && (x.installments || []).some(function (i) { return !i.paid; }); });
+    var checks = {}, list = h("div");
+    function block(pr, open) {
+      checks[pr.id] = {};
+      var inner = h("div");
+      (pr.installments || []).forEach(function (i, idx) {
+        if (i.paid) return;
+        var c = h("input", { type: "checkbox", checked: pr.id === p.id && idx === first }); c.addEventListener("change", render); checks[pr.id][idx] = c;
+        inner.appendChild(h("label", { class: "rad" }, c, h("span", { text: "الدفعة " + (ORD[idx] || idx + 1) + " · " + money(i.amount) + " · " + fdate(i.due) })));
+      });
+      if (!open) return h("details", { class: "pj-more" }, h("summary", { text: "مشروع آخر لنفس العميل: " + pr.name }), inner);
+      return h("div", {}, others.length ? h("div", { class: "mut", text: "مشروع: " + pr.name }) : null, inner);
+    }
+    list.appendChild(block(p, true));
+    if (others.length) { list.appendChild(h("div", { class: "lbl", text: "مشاريع أخرى لنفس العميل (اختر منها ما تريد المطالبة به في نفس الرسالة)" })); others.forEach(function (o) { list.appendChild(block(o, false)); }); }
     due.addEventListener("change", render);
+    // المجموعات المختارة حالياً
+    function gsel() {
+      var out = [];
+      [p].concat(others).forEach(function (pr) { var ix = Object.keys(checks[pr.id] || {}).map(Number).filter(function (k) { return checks[pr.id][k].checked; }); if (ix.length) out.push({ p: pr, idxs: ix }); });
+      return out;
+    }
     var tabs = h("div", { class: "tabs" }), area = h("div"), saved = h("div", { class: "saved" });
     [["msg", "💬 رسالة نصية"], ["pdf", "📄 خطاب PDF"]].forEach(function (t) { tabs.appendChild(h("button", { type: "button", class: mode === t[0] ? "on" : "", text: t[1], onclick: function () { mode = t[0]; Array.prototype.forEach.call(tabs.children, function (b, k) { b.className = (k === (t[0] === "msg" ? 0 : 1)) ? "on" : ""; }); render(); } })); });
     function varChips(ta) { var w = h("div", { class: "vars" }); ["الاسم", "المشروع", "الدفعة", "المبلغ", "الموعد", "المتبقي", "الإجمالي", "بيانات التحويل"].forEach(function (k) { w.appendChild(h("button", { class: "mini", type: "button", text: "{" + k + "}", onclick: function () { var s = ta.selectionStart, e = ta.selectionEnd; ta.setRangeText("{" + k + "}", s, e, "end"); ta.dispatchEvent(new Event("input")); ta.focus(); } })); }); return w; }
     function editor(key, def, label) {
       var ta = h("textarea"); ta.value = tpl(key, def);
       var prev = h("div", { class: "bub" });
-      function upd() { prev.textContent = fill(ta.value, vars(p, chosen.length ? chosen : [first], due.value.trim() ? due.value : "")).split("\n").filter(function (l, i, a) { return l.trim() || (a[i - 1] || "").trim(); }).join("\n"); }
+      function upd() { var g = gsel(); prev.textContent = fill(ta.value, vars(g.length ? g : [{ p: p, idxs: [first] }], due.value.trim() ? due.value : "")).split("\n").filter(function (l, i, a) { return l.trim() || (a[i - 1] || "").trim(); }).join("\n"); }
       ta.addEventListener("input", function () { S.settings[key] = ta.value; saved.textContent = "يُحفظ تلقائياً..."; saveSettingsSoon(function () { saved.textContent = "تم الحفظ ✓"; }); upd(); });
       upd(); return { ta: ta, prev: prev, upd: upd, node: [h("div", { class: "lbl", text: label }), varChips(ta), ta, h("div", { class: "lbl", text: "المعاينة" }), prev, h("button", { class: "mini", type: "button", text: "إعادة الصيغة الأصلية", onclick: function () { ta.value = def; S.settings[key] = ""; ta.dispatchEvent(new Event("input")); } })] };
     }
     function render() {
-      clear(area); if (!chosen.length) { area.appendChild(h("div", { class: "emp", text: "اختر دفعة واحدة على الأقل." })); return; }
-      var v = vars(p, chosen, due.value);
+      clear(area); var gs = gsel(); if (!gs.length) { area.appendChild(h("div", { class: "emp", text: "اختر دفعة واحدة على الأقل." })); return; }
       if (mode === "msg") {
         var e = editor("msgTpl", DEF_MSG, "نص الرسالة (المتغيرات بين أقواس تتبدّل تلقائياً)"); add(area, e.node);
         var text = function () { return e.prev.textContent; };
@@ -364,24 +393,27 @@
           h("button", { type: "button", text: "نسخ", onclick: function () { (navigator.clipboard ? navigator.clipboard.writeText(text()) : Promise.reject()).then(function () { toast("تم النسخ"); }).catch(function () { toast("تعذر النسخ"); }); } })));
       } else {
         var a = editor("letterIntro", DEF_INTRO, "مقدمة الخطاب"), b = editor("letterOutro", DEF_OUTRO, "خاتمة الخطاب"); add(area, a.node); add(area, b.node);
-        add(area, h("button", { class: "btn block", type: "button", text: "🖨 طباعة / حفظ PDF", onclick: function () { buildLetter(p, chosen, due.value); setTimeout(function () { window.print(); }, 150); } }));
+        add(area, h("button", { class: "btn block", type: "button", text: "🖨 طباعة / حفظ PDF", onclick: function () { buildLetter(gsel(), due.value); setTimeout(function () { window.print(); }, 150); } }));
         add(area, h("div", { class: "mut", text: "من نافذة الطباعة اختر \"حفظ كملف PDF\" ثم أرسله للعميل." }));
       }
     }
     var s = sheet("مطالبة بالدفع", [h("div", { class: "lbl", text: "الدفعات المطلوبة" }), list, h("label", { class: "lbl" }, "آخر موعد للسداد", due), tabs, area, saved]); render();
   }
-  function buildLetter(p, idxs, due) {
-    var v = vars(p, idxs, due), ins = p.installments, price = Number(p.price) || 0, paid = paidSum(p);
-    var d = new Date(), ref = d.getFullYear() + "-" + p.id.slice(0, 4).toUpperCase() + "-" + idxs.map(function (i) { return i + 1; }).join("");
+  function buildLetter(gs, due) {
+    var v = vars(gs, due), multi = gs.length > 1, p = gs[0].p, price = v._price, paid = v._paid;
+    var d = new Date(), ref = d.getFullYear() + "-" + p.id.slice(0, 4).toUpperCase() + "-" + gs.map(function (g) { return g.idxs.map(function (i) { return i + 1; }).join(""); }).join("_");
     var t = h("table"), thead = h("tr"); ["الدفعة", "الاستحقاق", "التاريخ", "المبلغ (ر.س)", "الحالة"].forEach(function (x) { thead.appendChild(h("th", { text: x })); }); t.appendChild(thead);
-    ins.forEach(function (i, k) { var tr = h("tr", { class: idxs.indexOf(k) >= 0 ? "due" : "" }); [ORD[k] || k + 1, i.title, i.due ? fdate(i.due) : "—", Number(i.amount).toLocaleString("en-US"), i.paid ? "مدفوعة" : idxs.indexOf(k) >= 0 ? "مطلوبة" : "قادمة"].forEach(function (x) { tr.appendChild(h("td", { text: x })); }); t.appendChild(tr); });
+    gs.forEach(function (g) {
+      if (multi) { var hr = h("tr", { class: "ptr" }), th = h("td", { text: "مشروع: " + g.p.name }); th.setAttribute("colspan", "5"); hr.appendChild(th); t.appendChild(hr); }
+      g.p.installments.forEach(function (i, k) { var on = g.idxs.indexOf(k) >= 0, tr = h("tr", { class: on ? "due" : "" }); [ORD[k] || k + 1, i.title, i.due ? fdate(i.due) : "—", Number(i.amount).toLocaleString("en-US"), i.paid ? "مدفوعة" : on ? "مطلوبة" : "قادمة"].forEach(function (x) { tr.appendChild(h("td", { text: x })); }); t.appendChild(tr); });
+    });
     var recip = [p.owner && ("السيد / " + p.owner + " المحترم"), p.company, [p.city, p.district].filter(Boolean).join("، "), p.phone && ("جوال: " + p.phone)].filter(Boolean);
     var bank = S.settings.bank || {}, signer = (S.settings.signer || "").trim();
     clear($print);
     $print.appendChild(h("div", { class: "lt" }, h("div", { class: "bar2" }), h("h1", { text: "خطاب مطالبة مالية" }),
       h("div", { class: "m" }, h("span", { text: "التاريخ: " + fdate(today()) }), h("span", { text: "الرقم المرجعي: " + ref })),
       h("p", {}, recip.join("\n")), h("p", { text: fill(tpl("letterIntro", DEF_INTRO), v) }), t,
-      h("div", { class: "box" }, h("div", {}, h("div", { text: "المبلغ المطلوب سداده" }), h("b", { text: money(v._amt) }), h("div", { text: "فقط " + words(v._amt) + " ريال سعودي لا غير" })), h("div", {}, h("div", { text: "إجمالي المشروع: " + money(price) }), h("div", { text: "المدفوع: " + money(paid) }), h("div", { text: "المتبقي: " + money(Math.max(0, price - paid)) }))),
+      h("div", { class: "box" }, h("div", {}, h("div", { text: "المبلغ المطلوب سداده" }), h("b", { text: money(v._amt) }), h("div", { text: "فقط " + words(v._amt) + " ريال سعودي لا غير" })), h("div", {}, h("div", { text: "إجمالي " + (multi ? "المشاريع" : "المشروع") + ": " + money(price) }), h("div", { text: "المدفوع: " + money(paid) }), h("div", { text: "المتبقي: " + money(Math.max(0, price - paid)) }))),
       (bank.bank || bank.holder || bank.iban) ? h("div", { class: "bank", text: "بيانات السداد: " + bankText() }) : null,
       h("p", { text: fill(tpl("letterOutro", DEF_OUTRO), v) }),
       h("div", { class: "sig" }, h("div", { text: "الختم" }), h("div", { text: signer || "التوقيع" }))));

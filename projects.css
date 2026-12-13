@@ -89,3 +89,4 @@
 .tb{top:46px}
 
 .sec2{margin:18px 2px 4px;font-weight:800;color:var(--ac2)}
+@media print{.lt tr.ptr td{background:#eee;font-weight:700;text-align:right}}
