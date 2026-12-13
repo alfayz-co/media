@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0d0c0b">
+<title>بوابة الفايز</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co; base-uri 'self'; object-src 'none'; form-action 'none'">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="gate.css">
+</head>
+<body class="gate">
+<main class="g-wrap">
+  <div class="g-logo"><img src="assets/logo-mark.png" alt="" width="140" height="107"></div>
+  <h1 class="a d1" id="hello">بوابة الفايز</h1>
+  <p class="g-date a d2" id="dateLine"></p>
+
+  <section class="g-login a d3" id="loginBox">
+    <label>البريد الإلكتروني<input id="email" type="email" dir="ltr" autocomplete="username"></label>
+    <label>كلمة المرور<input id="pass" type="password" dir="ltr" autocomplete="current-password"></label>
+    <label class="chk"><input id="remember" type="checkbox" checked> ابقني مسجلاً على هذا الجهاز</label>
+    <button class="btn" id="loginBtn" type="button">دخول</button>
+    <p class="msg" id="loginMsg" role="status"></p>
+  </section>
+
+  <div class="g-tiles" id="tiles" hidden>
+    <a class="tile t1 a d2" href="projects.html"><span class="ico">🏗</span><span class="tx"><b>مشاريعي</b><small id="pSub">العملاء والدفعات والمصروفات</small></span><span class="arr">‹</span></a>
+    <a class="tile t2 a d3" href="admin.html"><span class="ico">🎛</span><span class="tx"><b>غرفة التحكم</b><small>الأعمال والعروض والنصوص والشات</small></span><span class="arr">‹</span></a>
+    <a class="tile t3 a d4" href="islamic.html"><span class="ico">🕌</span><span class="tx"><b>إسلاميات</b><small id="iSub">مواقيت الصلاة والمصحف والأدعية</small></span><span class="arr">‹</span></a>
+    <div class="g-foot a d5"><a class="linkbtn" href="index.html">الموقع</a><button class="linkbtn" id="logout" type="button">تسجيل الخروج</button></div>
+  </div>
+</main>
+<script src="config.js"></script>
+<script src="auth.js"></script>
+<script src="gate.js"></script>
+</body>
+</html>

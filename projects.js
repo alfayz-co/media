@@ -1,0 +1,381 @@
+/* المشاريع: قائمة، إضافة وتعديل، دفعات، خطاب مطالبة / رسالة نصية، مصروفات. كل النصوص المتغيرة تُكتب بـ textContent. */
+(function () {
+  "use strict";
+  var $app = document.getElementById("app"), $print = document.getElementById("printArea");
+  var S = { projects: [], settings: {}, filter: "all", q: "" };
+  var CUR = null, TAB = "pay";
+  var ORD = ["الأولى", "الثانية", "الثالثة", "الرابعة", "الخامسة", "السادسة", "السابعة", "الثامنة", "التاسعة", "العاشرة"];
+  var TITLES = ["عند التعاقد", "بعد التصميم", "عند التنفيذ", "عند التسليم"];
+  var DEF_TYPES = [{ k: "fuel", ic: "⛽", l: "بنزين" }, { k: "fines", ic: "🚫", l: "مخالفات مرورية" }, { k: "acc", ic: "🔌", l: "إكسسوارات" }, { k: "print", ic: "🖨", l: "طباعة ورقية" }, { k: "other", ic: "📦", l: "أخرى" }];
+  var DEF_MSG = "السلام عليكم ورحمة الله وبركاته 🌿\nأستاذ / {الاسم}، أهلاً بك وشكراً لثقتك.\nنذكّرك بسداد {الدفعة} من مشروع «{المشروع}».\nالمبلغ المطلوب: {المبلغ}\nآخر موعد للسداد: {الموعد}\nالمتبقي بعد السداد: {المتبقي}\n{بيانات التحويل}\nنرجو إرسال إشعار التحويل بعد السداد. شاكرين تعاونكم.";
+  var DEF_INTRO = "السلام عليكم ورحمة الله وبركاته،\nنشكر لكم ثقتكم، ويسعدنا إبلاغكم بسير العمل في مشروع «{المشروع}». وبناءً على جدول الدفعات المتفق عليه، نأمل التكرم بسداد {الدفعة} وفق البيان التالي:";
+  var DEF_OUTRO = "نرجو إرسال إشعار التحويل بعد السداد. ونؤكد حرصنا على إنجاز المشروع بأعلى جودة وفي الموعد المحدد.\nوتفضلوا بقبول فائق الاحترام والتقدير،";
+
+  // ---------- أدوات ----------
+  function h(tag, p) {
+    var e = document.createElement(tag); p = p || {};
+    Object.keys(p).forEach(function (k) {
+      var v = p[k];
+      if (k === "class") e.className = v; else if (k === "text") e.textContent = v;
+      else if (k.slice(0, 2) === "on") e.addEventListener(k.slice(2), v);
+      else if (k === "value") e.value = v; else if (v !== false && v != null) e.setAttribute(k, v === true ? "" : v);
+    });
+    for (var i = 2; i < arguments.length; i++) add(e, arguments[i]);
+    return e;
+  }
+  function add(e, c) { if (c == null || c === false) return; if (Array.isArray(c)) c.forEach(function (x) { add(e, x); }); else e.appendChild(typeof c === "object" ? c : document.createTextNode(String(c))); }
+  function clear(e) { while (e.firstChild) e.removeChild(e.firstChild); }
+  function money(n) { return Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 2 }) + " ر.س"; }
+  function today() { var d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+  function fdate(s) { if (!s) return "غير محدد"; try { return new Date(s + "T00:00:00").toLocaleDateString("ar-SA-u-ca-gregory-nu-latn", { day: "numeric", month: "long", year: "numeric" }); } catch (e) { return s; } }
+  function num(v) { var n = parseFloat(String(v).replace(/[^\d.]/g, "")); return isFinite(n) ? n : 0; }
+  function waPhone(p) { var d = String(p || "").replace(/\D/g, ""); if (d.indexOf("00") === 0) d = d.slice(2); if (d.charAt(0) === "0") d = "966" + d.slice(1); else if (d.length === 9 && d.charAt(0) === "5") d = "966" + d; return d; }
+  function httpsUrl(u) { try { var x = new URL(String(u)); return x.protocol === "https:" ? x.href : ""; } catch (e) { return ""; } }
+  function toast(t) { var x = h("div", { class: "toast", text: t }); document.body.appendChild(x); setTimeout(function () { x.remove(); }, 2400); }
+  function uid() { return (crypto.randomUUID ? crypto.randomUUID() : "x" + Date.now() + Math.random().toString(16).slice(2)); }
+  function debounce(f, ms) { var t; return function () { var a = arguments; clearTimeout(t); t = setTimeout(function () { f.apply(null, a); }, ms); }; }
+
+  // المبلغ بالحروف
+  var ONES = ["", "واحد", "اثنان", "ثلاثة", "أربعة", "خمسة", "ستة", "سبعة", "ثمانية", "تسعة", "عشرة", "أحد عشر", "اثنا عشر", "ثلاثة عشر", "أربعة عشر", "خمسة عشر", "ستة عشر", "سبعة عشر", "ثمانية عشر", "تسعة عشر"];
+  var TENS = ["", "", "عشرون", "ثلاثون", "أربعون", "خمسون", "ستون", "سبعون", "ثمانون", "تسعون"];
+  var HUND = ["", "مائة", "مائتان", "ثلاثمائة", "أربعمائة", "خمسمائة", "ستمائة", "سبعمائة", "ثمانمائة", "تسعمائة"];
+  function w999(n) {
+    var p = [], hu = Math.floor(n / 100), r = n % 100;
+    if (hu) p.push(HUND[hu]);
+    if (r) { if (r < 20) p.push(ONES[r]); else { var o = r % 10, t = Math.floor(r / 10); p.push(o ? ONES[o] + " و" + TENS[t] : TENS[t]); } }
+    return p.join(" و");
+  }
+  function words(n) {
+    n = Math.round(n); if (n <= 0) return "صفر";
+    var parts = [], m = Math.floor(n / 1e6), t = Math.floor((n % 1e6) / 1e3), r = n % 1e3;
+    if (m) parts.push(m === 1 ? "مليون" : m === 2 ? "مليونان" : m <= 10 ? w999(m) + " ملايين" : w999(m) + " مليوناً");
+    if (t) parts.push(t === 1 ? "ألف" : t === 2 ? "ألفان" : t <= 10 ? w999(t) + " آلاف" : t < 100 ? w999(t) + " ألفاً" : w999(t) + " ألف");
+    if (r) parts.push(w999(r));
+    return parts.join(" و");
+  }
+
+  // ---------- الحسابات ----------
+  function paidSum(p) { return (p.installments || []).reduce(function (a, i) { return a + (i.paid ? Number(i.amount) || 0 : 0); }, 0); }
+  function expSum(p) { return (p.expenses || []).reduce(function (a, e) { return a + (Number(e.amount) || 0); }, 0); }
+  function isLate(i) { return !i.paid && i.due && i.due < today(); }
+  function status(p) {
+    var ins = p.installments || []; if (ins.length && ins.every(function (i) { return i.paid; })) return "done";
+    if (ins.some(isLate)) return "late"; return "active";
+  }
+  var STL = { done: ["مكتمل", "ok"], late: ["متأخرة", "late"], active: ["جاري", "up"] };
+
+  // ---------- الإعدادات الخاصة ----------
+  function saveSettings() { return AUTH.api("/rest/v1/app_private?on_conflict=id", { method: "POST", json: { id: "main", data: S.settings, updated_at: new Date().toISOString() }, prefer: "resolution=merge-duplicates,return=minimal" }); }
+  var saveSettingsSoon = debounce(function (cb) { saveSettings().then(function () { if (cb) cb(); }).catch(function () { toast("تعذر الحفظ"); }); }, 700);
+  function tpl(k, d) { return (S.settings[k] != null && S.settings[k] !== "") ? S.settings[k] : d; }
+  function types() { return (S.settings.expTypes && S.settings.expTypes.length) ? S.settings.expTypes : DEF_TYPES; }
+
+  // ---------- تحميل ----------
+  function loadAll() {
+    return Promise.all([
+      AUTH.api("/rest/v1/projects?select=*&order=created_at.desc"),
+      AUTH.api("/rest/v1/app_private?select=data&id=eq.main")
+    ]).then(function (r) { S.projects = r[0]; S.settings = (r[1][0] && r[1][0].data) || {}; });
+  }
+  function saveProject(p, fields) {
+    var body = {}; (fields || ["name", "owner", "company", "phone", "city", "district", "location", "lat", "lng", "image", "price", "installments", "expenses", "notes"]).forEach(function (k) { body[k] = p[k]; });
+    body.updated_at = new Date().toISOString();
+    return AUTH.api("/rest/v1/projects?id=eq." + encodeURIComponent(p.id), { method: "PATCH", json: body, prefer: "return=minimal" });
+  }
+  function shrink(file, max) {
+    return createImageBitmap(file).then(function (b) {
+      var s = Math.min(1, max / Math.max(b.width, b.height)), c = document.createElement("canvas"); c.width = Math.round(b.width * s); c.height = Math.round(b.height * s);
+      c.getContext("2d").drawImage(b, 0, 0, c.width, c.height);
+      return new Promise(function (res) { c.toBlob(res, "image/jpeg", 0.82); });
+    });
+  }
+  function imgInto(box, path, fallback) {
+    clear(box); box.textContent = fallback || "🏗";
+    if (!path) return;
+    AUTH.signed(path).then(function (u) { if (!u) return; var im = new Image(); im.alt = ""; im.onload = function () { clear(box); box.appendChild(im); }; im.src = u; });
+  }
+
+  // ---------- نافذة سفلية ----------
+  function sheet(title, body) {
+    var ov = h("div", { class: "ov" }), sh = h("div", { class: "sheet" });
+    sh.appendChild(h("h2", { text: title })); add(sh, body); ov.appendChild(sh);
+    ov.addEventListener("click", function (e) { if (e.target === ov) close(); });
+    function close() { ov.remove(); }
+    document.body.appendChild(ov); return { close: close, el: sh };
+  }
+
+  // ======================= القائمة =======================
+  function viewList() {
+    CUR = null; clear($app);
+    var ps = S.projects, col = 0, rem = 0, exp = 0;
+    ps.forEach(function (p) { var c = paidSum(p); col += c; rem += Math.max(0, (Number(p.price) || 0) - c); exp += expSum(p); });
+    $app.appendChild(h("div", { class: "tb" }, h("a", { class: "ib", href: "gate.html", "aria-label": "البوابة", text: "›" }), h("h1", { text: "مشاريعي" }), h("button", { class: "ib", type: "button", text: "⚙", "aria-label": "الإعدادات", onclick: openSettings })));
+    $app.appendChild(h("div", { class: "sum" },
+      h("div", { class: "cd" }, h("small", { text: "المحصّل" }), h("b", { class: "ok", text: money(col) })),
+      h("div", { class: "cd" }, h("small", { text: "المتبقي عند العملاء" }), h("b", { class: "warn", text: money(rem) })),
+      h("div", { class: "cd" }, h("small", { text: "المصروفات" }), h("b", { class: "bad", text: money(exp) })),
+      h("div", { class: "cd" }, h("small", { text: "صافي الربح" }), h("b", { class: "acc", text: money(col - exp) }))));
+    var cnt = { all: ps.length, active: 0, late: 0, done: 0 }; ps.forEach(function (p) { cnt[status(p)]++; });
+    var chips = h("div", { class: "chips" });
+    [["all", "الكل"], ["active", "جارية"], ["late", "متأخرة"], ["done", "مكتملة"]].forEach(function (c) {
+      chips.appendChild(h("button", { class: "chip" + (S.filter === c[0] ? " on" : ""), type: "button", text: c[1] + " " + cnt[c[0]], onclick: function () { S.filter = c[0]; viewList(); } }));
+    });
+    $app.appendChild(chips);
+    var search = h("input", { type: "search", placeholder: "بحث بالاسم أو الشركة أو الحي", value: S.q });
+    search.addEventListener("input", function () { S.q = search.value; drawCards(); });
+    $app.appendChild(search);
+    var list = h("div", { class: "list" }); list.style.marginTop = "12px"; $app.appendChild(list);
+    function drawCards() {
+      clear(list); var q = S.q.trim().toLowerCase();
+      var rows = ps.filter(function (p) { return (S.filter === "all" || status(p) === S.filter) && (!q || [p.name, p.owner, p.company, p.district, p.city].join(" ").toLowerCase().indexOf(q) >= 0); });
+      if (!rows.length) { list.appendChild(h("div", { class: "emp", text: ps.length ? "لا نتائج مطابقة." : "لا توجد مشاريع بعد. اضغط \"مشروع جديد\"." })); return; }
+      rows.forEach(function (p, i) {
+        var paid = paidSum(p), price = Number(p.price) || 0, st = STL[status(p)], ph = h("div", { class: "pth" }), bar = h("i");
+        bar.style.width = (price ? Math.min(100, paid * 100 / price) : 0) + "%";
+        var c = h("div", { class: "cd pc", role: "button", tabindex: "0", onclick: function () { location.hash = "#p/" + p.id; } }, ph,
+          h("div", { class: "in" }, h("div", { class: "r1" }, h("b", { text: p.name }), h("span", { class: "st " + st[1], text: st[0] })),
+            h("div", { class: "mut", text: [p.owner, p.company].filter(Boolean).join(" · ") }),
+            h("div", { class: "mut", text: "📍 " + [p.city, p.district].filter(Boolean).join("، ") }),
+            h("div", { class: "prog" }, bar),
+            h("div", { class: "r1 mut" }, h("span", { text: money(paid) }), h("span", { text: "من " + money(price) }))));
+        c.style.animationDelay = Math.min(i, 8) * 0.05 + "s"; list.appendChild(c); imgInto(ph, p.image);
+      });
+    }
+    drawCards();
+    $app.appendChild(h("button", { class: "fab", type: "button", text: "＋ مشروع جديد", onclick: function () { location.hash = "#new"; } }));
+  }
+
+  // ======================= النموذج =======================
+  function viewForm(p) {
+    var isNew = !p; clear($app);
+    p = p ? JSON.parse(JSON.stringify(p)) : { id: uid(), name: "", owner: "", company: "", phone: "", city: "", district: "", location: "", lat: null, lng: null, image: "", price: 0, installments: [], expenses: [], notes: "" };
+    var newFile = null, rows = (p.installments || []).map(function (i) { return { title: i.title, amount: i.amount, due: i.due || "", paid: !!i.paid, paidAt: i.paidAt || "" }; });
+    $app.appendChild(h("div", { class: "tb" }, h("button", { class: "ib", type: "button", text: "›", onclick: function () { history.back(); } }), h("h1", { text: isNew ? "مشروع جديد" : "تعديل المشروع" }), h("span", { class: "ib", text: "" })));
+    var ph = h("div", { class: "pimg" }); imgInto(ph, p.image, "📷");
+    var file = h("input", { type: "file", accept: "image/*" });
+    file.addEventListener("change", function () { if (file.files[0]) { newFile = file.files[0]; var u = URL.createObjectURL(newFile); clear(ph); var im = new Image(); im.src = u; ph.appendChild(im); } });
+    $app.appendChild(ph); $app.appendChild(h("label", { class: "lbl" }, "صورة المشروع", file));
+    function fld(label, key, attrs) { var i = h("input", Object.assign({ value: p[key] == null ? "" : p[key], maxlength: 120 }, attrs || {})); i.addEventListener("input", function () { p[key] = i.value; }); return h("label", { class: "lbl" }, label, i); }
+    $app.appendChild(fld("اسم المشروع *", "name"));
+    $app.appendChild(h("div", { class: "two" }, fld("اسم المالك / العميل", "owner"), fld("اسم الشركة", "company")));
+    $app.appendChild(h("div", { class: "two" }, fld("رقم العميل", "phone", { type: "tel", dir: "ltr", inputmode: "tel" }), fld("المدينة", "city")));
+    $app.appendChild(fld("الحي", "district"));
+    // الموقع
+    var loc = h("input", { dir: "ltr", placeholder: "الصق رابط خرائط جوجل", value: p.location || "", maxlength: 500 });
+    var lmsg = h("div", { class: "saved" });
+    function parseCoords(u) { var m = u.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) || u.match(/[?&](?:q|ll|query)=(-?\d+\.\d+)(?:,|%2C)(-?\d+\.\d+)/) || u.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/); return m ? [parseFloat(m[1]), parseFloat(m[2])] : null; }
+    loc.addEventListener("input", function () { p.location = loc.value.trim(); var c = parseCoords(p.location); if (c) { p.lat = c[0]; p.lng = c[1]; lmsg.textContent = "تم التقاط الإحداثيات ✓"; } else lmsg.textContent = ""; });
+    var here = h("button", { class: "chip on", type: "button", text: "📍 موقعي الحالي", onclick: function () {
+      if (!navigator.geolocation) { toast("المتصفح لا يدعم تحديد الموقع"); return; }
+      lmsg.textContent = "جارٍ تحديد الموقع...";
+      navigator.geolocation.getCurrentPosition(function (g) { p.lat = +g.coords.latitude.toFixed(6); p.lng = +g.coords.longitude.toFixed(6); p.location = "https://www.google.com/maps?q=" + p.lat + "," + p.lng; loc.value = p.location; lmsg.textContent = "تم تحديد الموقع ✓"; }, function () { lmsg.textContent = "تعذر تحديد الموقع. اسمح للموقع بالوصول أو الصق الرابط."; }, { enableHighAccuracy: true, timeout: 12000 });
+    } });
+    var pick = h("a", { class: "chip", href: "https://www.google.com/maps", target: "_blank", rel: "noopener", text: "🗺 افتح الخريطة لاختيار الموقع" });
+    $app.appendChild(h("label", { class: "lbl" }, "موقع المشروع (رابط خرائط جوجل)", loc)); $app.appendChild(h("div", { class: "chips" }, here, pick)); $app.appendChild(lmsg);
+    // السعر والدفعات
+    $app.appendChild(h("h2", { class: "acc", text: "المبلغ والدفعات" }));
+    var price = h("input", { type: "number", inputmode: "decimal", min: "0", value: p.price || "" });
+    var cntSel = h("select"); for (var k = 1; k <= 12; k++) cntSel.appendChild(h("option", { value: k, text: k + (k === 1 ? " دفعة" : " دفعات"), selected: k === (rows.length || 4) }));
+    $app.appendChild(h("div", { class: "two" }, h("label", { class: "lbl" }, "سعر المشروع (ر.س)", price), h("label", { class: "lbl" }, "عدد الدفعات", cntSel)));
+    var box = h("div", { class: "cd" }); box.style.padding = "10px"; box.style.marginTop = "10px"; var chk = h("div", { class: "saved" });
+    function total() { return num(price.value); }
+    function equal() { if (rows.some(function (r) { return r.paid; })) { toast("لا يمكن إعادة توزيع الدفعات بعد تسجيل دفعة مدفوعة"); cntSel.value = rows.length; return; } var n = +cntSel.value, t = total(), base = Math.floor(t / n); rows = []; for (var i = 0; i < n; i++) rows.push({ title: TITLES[i] || ("الدفعة " + (i + 1)), amount: i === n - 1 ? t - base * (n - 1) : base, due: "", paid: false, paidAt: "" }); drawRows(); }
+    function drawRows() {
+      clear(box);
+      box.appendChild(h("div", { class: "ins mut" }, h("span", { text: "البيان" }), h("span", { text: "%" }), h("span", { text: "المبلغ" }), h("span", { text: "الاستحقاق" })));
+      rows.forEach(function (r, i) {
+        var t = h("input", { value: r.title, maxlength: 40 }), pc = h("input", { type: "number", inputmode: "decimal", min: "0", max: "100" }), am = h("input", { type: "number", inputmode: "decimal", min: "0", value: r.amount || "" }), du = h("input", { type: "date", value: r.due || "" });
+        function syncPc() { pc.value = total() ? (Math.round(r.amount * 1000 / total()) / 10) : ""; } syncPc();
+        t.addEventListener("input", function () { r.title = t.value; });
+        am.addEventListener("input", function () { r.amount = num(am.value); syncPc(); sum(); });
+        pc.addEventListener("input", function () { r.amount = Math.round(total() * num(pc.value) / 100); am.value = r.amount; sum(); });
+        du.addEventListener("change", function () { r.due = du.value; });
+        box.appendChild(h("div", { class: "ins" }, t, pc, am, du));
+      }); sum();
+    }
+    function sum() { var s = rows.reduce(function (a, r) { return a + (Number(r.amount) || 0); }, 0), d = total() - s; chk.className = "saved"; chk.textContent = !rows.length ? "" : d === 0 ? "✓ المجموع = " + money(total()) : "المجموع " + money(s) + " ، الفرق " + money(d); if (d !== 0) chk.className = "saved bad"; }
+    price.addEventListener("input", function () { var t = total(); if (!rows.length || rows.every(function (r) { return !r.paid; })) equal(); });
+    cntSel.addEventListener("change", equal);
+    $app.appendChild(box); $app.appendChild(chk);
+    $app.appendChild(h("button", { class: "chip", type: "button", text: "توزيع متساوٍ", onclick: equal }));
+    if (rows.length) drawRows(); else if (!isNew) drawRows();
+    var notes = h("textarea", { maxlength: 2000 }); notes.value = p.notes || ""; notes.addEventListener("input", function () { p.notes = notes.value; });
+    $app.appendChild(h("label", { class: "lbl" }, "ملاحظات", notes));
+    var msg = h("div", { class: "saved" });
+    var save = h("button", { class: "btn block", type: "button", text: "حفظ المشروع", onclick: function () {
+      if (!p.name.trim()) { msg.className = "saved bad"; msg.textContent = "اكتب اسم المشروع."; return; }
+      var t = total(), s = rows.reduce(function (a, r) { return a + (Number(r.amount) || 0); }, 0);
+      if (rows.length && Math.round(s) !== Math.round(t)) { msg.className = "saved bad"; msg.textContent = "مجموع الدفعات لا يساوي سعر المشروع."; return; }
+      p.price = t; p.installments = rows.map(function (r) { return { title: r.title || "دفعة", amount: Number(r.amount) || 0, due: r.due || "", paid: !!r.paid, paidAt: r.paidAt || "" }; });
+      if (p.phone && !/^[\d+\s-]{7,20}$/.test(p.phone)) { msg.className = "saved bad"; msg.textContent = "رقم العميل غير صحيح."; return; }
+      if (p.location && !httpsUrl(p.location)) { msg.className = "saved bad"; msg.textContent = "رابط الموقع يجب أن يبدأ بـ https://"; return; }
+      save.disabled = true; msg.className = "saved"; msg.textContent = "جارٍ الحفظ...";
+      var up = newFile ? shrink(newFile, 1200).then(function (b) { var path = "p/" + p.id + "-" + Date.now() + ".jpg"; return AUTH.upload(path, b).then(function () { var old = p.image; p.image = path; return old; }); }) : Promise.resolve(null);
+      up.then(function (old) {
+        var req = isNew ? AUTH.api("/rest/v1/projects", { method: "POST", json: Object.assign({ id: p.id }, pickFields(p)), prefer: "return=minimal" }) : saveProject(p);
+        return req.then(function () { if (old) AUTH.removeFile(old); });
+      }).then(loadAll).then(function () { location.hash = "#p/" + p.id; }).catch(function (e) { save.disabled = false; msg.className = "saved bad"; msg.textContent = e.message; });
+    } });
+    $app.appendChild(msg); $app.appendChild(save);
+  }
+  function pickFields(p) { var o = {}; ["name", "owner", "company", "phone", "city", "district", "location", "lat", "lng", "image", "price", "installments", "expenses", "notes"].forEach(function (k) { o[k] = p[k]; }); return o; }
+
+  // ======================= التفاصيل =======================
+  function viewDetail(p) {
+    CUR = p; clear($app);
+    $app.appendChild(h("div", { class: "tb" }, h("a", { class: "ib", href: "#", text: "›", onclick: function (e) { e.preventDefault(); location.hash = ""; } }), h("h1", { text: p.name }), h("button", { class: "ib", type: "button", text: "✎", "aria-label": "تعديل", onclick: function () { location.hash = "#edit/" + p.id; } })));
+    var ph = h("div", { class: "pimg" }); $app.appendChild(ph); imgInto(ph, p.image);
+    var paid = paidSum(p), price = Number(p.price) || 0, exp = expSum(p);
+    $app.appendChild(h("div", { class: "cd" }, h("div", { class: "rw" }, h("div", { class: "t" }, h("b", { text: p.owner || "—" }), h("div", { class: "mut", text: [p.company, [p.city, p.district].filter(Boolean).join("، ")].filter(Boolean).join(" · ") })), h("span", { class: "st " + STL[status(p)][1], text: STL[status(p)][0] })),
+      h("div", { class: "rw" }, h("div", { class: "t mut", text: "المتبقي من " + money(price) }), h("b", { class: "warn", text: money(Math.max(0, price - paid)) }))));
+    var acts = h("div", { class: "act" });
+    if (p.phone) { acts.appendChild(h("a", { class: "wa", href: "https://wa.me/" + waPhone(p.phone), target: "_blank", rel: "noopener", text: "واتساب" })); acts.appendChild(h("a", { href: "tel:" + String(p.phone).replace(/[^\d+]/g, ""), text: "📞 اتصال" })); }
+    var mapUrl = httpsUrl(p.location) || (p.lat != null && p.lng != null ? "https://www.google.com/maps?q=" + p.lat + "," + p.lng : "") || ((p.district || p.city) ? "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent([p.name, p.district, p.city].filter(Boolean).join(" ")) : "");
+    if (mapUrl) acts.appendChild(h("a", { href: mapUrl, target: "_blank", rel: "noopener", text: "🗺 الخريطة" }));
+    $app.appendChild(acts);
+    if (p.lat != null && p.lng != null && isFinite(p.lat) && isFinite(p.lng)) {
+      $app.appendChild(h("iframe", { class: "map", loading: "lazy", referrerpolicy: "no-referrer", title: "موقع المشروع", src: "https://maps.google.com/maps?q=" + (+p.lat) + "," + (+p.lng) + "&z=16&output=embed" }));
+    }
+    var tabs = h("div", { class: "tabs" }), body = h("div");
+    [["pay", "الدفعات"], ["exp", "المصروفات"], ["note", "ملاحظات"]].forEach(function (t) { tabs.appendChild(h("button", { type: "button", class: TAB === t[0] ? "on" : "", text: t[1], onclick: function () { TAB = t[0]; viewDetail(p); } })); });
+    $app.appendChild(tabs); $app.appendChild(body);
+    if (TAB === "pay") tabPay(p, body); else if (TAB === "exp") tabExp(p, body); else { body.appendChild(h("div", { class: "cd" }, h("div", { class: "rw" }, h("div", { class: "t", text: p.notes || "لا توجد ملاحظات." })))); }
+  }
+  function tabPay(p, body) {
+    var card = h("div", { class: "cd" }); body.appendChild(card);
+    if (!(p.installments || []).length) card.appendChild(h("div", { class: "rw mut", text: "لا توجد دفعات. عدّل المشروع لإضافتها." }));
+    (p.installments || []).forEach(function (i, idx) {
+      var st = i.paid ? ["مدفوعة", "ok"] : isLate(i) ? ["متأخرة", "late"] : ["قادمة", "up"];
+      var r = h("div", { class: "rw" }, h("span", { class: "n", text: idx + 1 }),
+        h("div", { class: "t" }, h("div", { text: i.title }), h("div", { class: "mut", text: fdate(i.due) + " · " + money(i.amount) })), h("span", { class: "st " + st[1], text: st[0] }));
+      if (!i.paid) r.appendChild(h("button", { class: "mini pri", type: "button", text: "✉ مطالبة", onclick: function () { openClaim(p, idx); } }));
+      r.appendChild(h("button", { class: "mini", type: "button", text: i.paid ? "إلغاء" : "تم الدفع", onclick: function () { i.paid = !i.paid; i.paidAt = i.paid ? today() : ""; saveProject(p, ["installments"]).then(function () { viewDetail(p); }).catch(function (e) { toast(e.message); }); } }));
+      card.appendChild(r);
+    });
+  }
+
+  // ---------- المصروفات ----------
+  function tabExp(p, body) {
+    var paid = paidSum(p), exp = expSum(p), by = {};
+    (p.expenses || []).forEach(function (e) { by[e.type] = (by[e.type] || 0) + (Number(e.amount) || 0); });
+    body.appendChild(h("div", { class: "sum s3" }, h("div", { class: "cd" }, h("small", { text: "المحصّل" }), h("b", { class: "ok", text: money(paid) })), h("div", { class: "cd" }, h("small", { text: "المصروفات" }), h("b", { class: "bad", text: money(exp) })), h("div", { class: "cd" }, h("small", { text: "صافي الربح" }), h("b", { class: "acc", text: money(paid - exp) }))));
+    var tl = {}; types().forEach(function (t) { tl[t.k] = t; });
+    var cb = h("div", { class: "cd" }); cb.style.padding = "12px";
+    Object.keys(by).forEach(function (k) { var t = tl[k] || { ic: "📦", l: k }, b = h("i"); b.style.width = (exp ? by[k] * 100 / exp : 0) + "%"; cb.appendChild(h("div", { class: "bar" }, h("div", { class: "r" }, h("span", { text: t.ic + " " + t.l }), h("b", { text: money(by[k]) })), h("div", { class: "prog" }, b))); });
+    if (Object.keys(by).length) body.appendChild(cb);
+    var list = h("div", { class: "cd" }); list.style.marginTop = "10px"; body.appendChild(list);
+    var ex = (p.expenses || []).slice().sort(function (a, b) { return (b.date || "").localeCompare(a.date || ""); });
+    if (!ex.length) list.appendChild(h("div", { class: "rw mut", text: "لا توجد مصروفات بعد." }));
+    ex.forEach(function (e) {
+      var t = tl[e.type] || { ic: "📦", l: "أخرى" }, del = h("button", { class: "mini", type: "button", text: "حذف" });
+      del.addEventListener("click", function () { if (del.dataset.sure !== "1") { del.dataset.sure = "1"; del.textContent = "تأكيد؟"; return; } p.expenses = p.expenses.filter(function (x) { return x.id !== e.id; }); if (e.receipt) AUTH.removeFile(e.receipt); saveProject(p, ["expenses"]).then(function () { viewDetail(p); }).catch(function (er) { toast(er.message); }); });
+      var r = h("div", { class: "rw" }, h("span", { class: "pth", text: t.ic }), h("div", { class: "t" }, h("b", { text: e.desc || t.l }), h("div", { class: "mut", text: t.l + " · " + fdate(e.date) })), h("b", { text: money(e.amount) }));
+      r.firstChild.style.width = "40px"; r.firstChild.style.height = "40px"; r.firstChild.style.fontSize = "20px";
+      if (e.receipt) r.appendChild(h("button", { class: "mini", type: "button", text: "🧾", "aria-label": "الإيصال", onclick: function () { AUTH.signed(e.receipt).then(function (u) { if (u) window.open(u, "_blank", "noopener"); }); } }));
+      r.appendChild(del); list.appendChild(r);
+    });
+    body.appendChild(h("button", { class: "btn block", type: "button", text: "＋ إضافة مصروف", onclick: function () { openExpense(p); } }));
+  }
+  function openExpense(p) {
+    var sel = types()[0].k, wrap = h("div"), cats = h("div", { class: "cats" });
+    function drawCats() { clear(cats); types().forEach(function (t) { cats.appendChild(h("button", { class: "cat" + (sel === t.k ? " on" : ""), type: "button", onclick: function () { sel = t.k; drawCats(); } }, h("span", { text: t.ic }), h("small", { text: t.l }))); }); cats.appendChild(h("button", { class: "cat", type: "button", onclick: function () { newType(); } }, h("span", { text: "＋" }), h("small", { text: "نوع جديد" }))); }
+    function newType() { var n = h("input", { placeholder: "اسم النوع الجديد", maxlength: 30 }), go = h("button", { class: "btn block", type: "button", text: "إضافة النوع" });
+      var s2 = sheet("نوع مصروف جديد", [n, go]); go.addEventListener("click", function () { var v = n.value.trim(); if (!v) return; var list = types().slice(); var k = "c" + Date.now(); list.push({ k: k, ic: "🏷", l: v }); S.settings.expTypes = list; saveSettings().catch(function () {}); sel = k; s2.close(); drawCats(); }); }
+    var desc = h("input", { placeholder: "مثال: طباعة بروفايل 20 نسخة", maxlength: 80 }), amt = h("input", { type: "number", inputmode: "decimal", min: "0", placeholder: "0" }), dt = h("input", { type: "date", value: today() }), file = h("input", { type: "file", accept: "image/*" }), msg = h("div", { class: "saved" });
+    var save = h("button", { class: "btn block", type: "button", text: "حفظ المصروف" });
+    var s = sheet("إضافة مصروف", [h("div", { class: "lbl", text: "النوع" }), cats, h("label", { class: "lbl" }, "الوصف", desc), h("div", { class: "two" }, h("label", { class: "lbl" }, "المبلغ (ر.س)", amt), h("label", { class: "lbl" }, "التاريخ", dt)), h("label", { class: "lbl" }, "إيصال أو صورة (اختياري)", file), msg, save]); drawCats();
+    save.addEventListener("click", function () {
+      var a = num(amt.value); if (!(a > 0)) { msg.className = "saved bad"; msg.textContent = "اكتب المبلغ."; return; }
+      save.disabled = true; msg.className = "saved"; msg.textContent = "جارٍ الحفظ...";
+      var e = { id: uid(), type: sel, desc: desc.value.trim(), amount: a, date: dt.value || today(), receipt: "" };
+      var up = file.files[0] ? shrink(file.files[0], 1400).then(function (b) { var path = "r/" + p.id + "-" + Date.now() + ".jpg"; return AUTH.upload(path, b).then(function () { e.receipt = path; }); }) : Promise.resolve();
+      up.then(function () { p.expenses = (p.expenses || []).concat([e]); return saveProject(p, ["expenses"]); }).then(function () { s.close(); viewDetail(p); }).catch(function (er) { save.disabled = false; msg.className = "saved bad"; msg.textContent = er.message; });
+    });
+  }
+
+  // ======================= المطالبة: رسالة نصية / PDF =======================
+  function bankText() { var b = S.settings.bank || {}; var l = []; if (b.bank) l.push("البنك: " + b.bank); if (b.holder) l.push("اسم الحساب: " + b.holder); if (b.iban) l.push("الآيبان: " + b.iban); return l.join(" · "); }
+  function fill(t, v) { return t.replace(/\{([^}]+)\}/g, function (m, k) { return v[k] != null ? v[k] : m; }); }
+  function vars(p, idxs, due) {
+    var ins = p.installments, sel = idxs.map(function (i) { return ins[i]; }), amt = sel.reduce(function (a, i) { return a + (Number(i.amount) || 0); }, 0), price = Number(p.price) || 0;
+    var names = idxs.map(function (i) { return "الدفعة " + (ORD[i] || (i + 1)) + (ins[i].title ? " (" + ins[i].title + ")" : ""); });
+    return { "الاسم": p.owner || p.company || "العميل", "المشروع": p.name, "الدفعة": names.join(" و"), "المبلغ": money(amt), "الموعد": fdate(due), "المتبقي": money(Math.max(0, price - paidSum(p) - amt)), "الإجمالي": money(price), "بيانات التحويل": bankText(), _amt: amt };
+  }
+  function openClaim(p, first) {
+    var ins = p.installments, checks = [], due = h("input", { type: "date", value: ins[first].due || today() }), mode = "msg";
+    var chosen = [first], list = h("div");
+    ins.forEach(function (i, idx) { if (i.paid) return; var c = h("input", { type: "checkbox", checked: idx === first }); c.addEventListener("change", function () { chosen = ins.map(function (_, k) { return k; }).filter(function (k) { return checks[k] && checks[k].checked; }); render(); }); checks[idx] = c; list.appendChild(h("label", { class: "rad" }, c, h("span", { text: "الدفعة " + (ORD[idx] || idx + 1) + " · " + money(i.amount) + " · " + fdate(i.due) }))); });
+    due.addEventListener("change", render);
+    var tabs = h("div", { class: "tabs" }), area = h("div"), saved = h("div", { class: "saved" });
+    [["msg", "💬 رسالة نصية"], ["pdf", "📄 خطاب PDF"]].forEach(function (t) { tabs.appendChild(h("button", { type: "button", class: mode === t[0] ? "on" : "", text: t[1], onclick: function () { mode = t[0]; Array.prototype.forEach.call(tabs.children, function (b, k) { b.className = (k === (t[0] === "msg" ? 0 : 1)) ? "on" : ""; }); render(); } })); });
+    function varChips(ta) { var w = h("div", { class: "vars" }); ["الاسم", "المشروع", "الدفعة", "المبلغ", "الموعد", "المتبقي", "الإجمالي", "بيانات التحويل"].forEach(function (k) { w.appendChild(h("button", { class: "mini", type: "button", text: "{" + k + "}", onclick: function () { var s = ta.selectionStart, e = ta.selectionEnd; ta.setRangeText("{" + k + "}", s, e, "end"); ta.dispatchEvent(new Event("input")); ta.focus(); } })); }); return w; }
+    function editor(key, def, label) {
+      var ta = h("textarea"); ta.value = tpl(key, def);
+      var prev = h("div", { class: "bub" });
+      function upd() { prev.textContent = fill(ta.value, vars(p, chosen.length ? chosen : [first], due.value.trim() ? due.value : "")).split("\n").filter(function (l, i, a) { return l.trim() || (a[i - 1] || "").trim(); }).join("\n"); }
+      ta.addEventListener("input", function () { S.settings[key] = ta.value; saved.textContent = "يُحفظ تلقائياً..."; saveSettingsSoon(function () { saved.textContent = "تم الحفظ ✓"; }); upd(); });
+      upd(); return { ta: ta, prev: prev, upd: upd, node: [h("div", { class: "lbl", text: label }), varChips(ta), ta, h("div", { class: "lbl", text: "المعاينة" }), prev, h("button", { class: "mini", type: "button", text: "إعادة الصيغة الأصلية", onclick: function () { ta.value = def; S.settings[key] = ""; ta.dispatchEvent(new Event("input")); } })] };
+    }
+    function render() {
+      clear(area); if (!chosen.length) { area.appendChild(h("div", { class: "emp", text: "اختر دفعة واحدة على الأقل." })); return; }
+      var v = vars(p, chosen, due.value);
+      if (mode === "msg") {
+        var e = editor("msgTpl", DEF_MSG, "نص الرسالة (المتغيرات بين أقواس تتبدّل تلقائياً)"); add(area, e.node);
+        var text = function () { return e.prev.textContent; };
+        add(area, h("div", { class: "act" }, h("button", { class: "wa", type: "button", text: "واتساب", onclick: function () { if (!p.phone) { toast("لا يوجد رقم للعميل"); return; } window.open("https://wa.me/" + waPhone(p.phone) + "?text=" + encodeURIComponent(text()), "_blank", "noopener"); } }),
+          h("button", { type: "button", text: "SMS", onclick: function () { if (!p.phone) { toast("لا يوجد رقم للعميل"); return; } location.href = "sms:" + String(p.phone).replace(/[^\d+]/g, "") + "?&body=" + encodeURIComponent(text()); } }),
+          h("button", { type: "button", text: "نسخ", onclick: function () { (navigator.clipboard ? navigator.clipboard.writeText(text()) : Promise.reject()).then(function () { toast("تم النسخ"); }).catch(function () { toast("تعذر النسخ"); }); } })));
+      } else {
+        var a = editor("letterIntro", DEF_INTRO, "مقدمة الخطاب"), b = editor("letterOutro", DEF_OUTRO, "خاتمة الخطاب"); add(area, a.node); add(area, b.node);
+        add(area, h("button", { class: "btn block", type: "button", text: "🖨 طباعة / حفظ PDF", onclick: function () { buildLetter(p, chosen, due.value); setTimeout(function () { window.print(); }, 150); } }));
+        add(area, h("div", { class: "mut", text: "من نافذة الطباعة اختر \"حفظ كملف PDF\" ثم أرسله للعميل." }));
+      }
+    }
+    var s = sheet("مطالبة بالدفع", [h("div", { class: "lbl", text: "الدفعات المطلوبة" }), list, h("label", { class: "lbl" }, "آخر موعد للسداد", due), tabs, area, saved]); render();
+  }
+  function buildLetter(p, idxs, due) {
+    var v = vars(p, idxs, due), ins = p.installments, price = Number(p.price) || 0, paid = paidSum(p);
+    var d = new Date(), ref = d.getFullYear() + "-" + p.id.slice(0, 4).toUpperCase() + "-" + idxs.map(function (i) { return i + 1; }).join("");
+    var t = h("table"), thead = h("tr"); ["الدفعة", "الاستحقاق", "التاريخ", "المبلغ (ر.س)", "الحالة"].forEach(function (x) { thead.appendChild(h("th", { text: x })); }); t.appendChild(thead);
+    ins.forEach(function (i, k) { var tr = h("tr", { class: idxs.indexOf(k) >= 0 ? "due" : "" }); [ORD[k] || k + 1, i.title, i.due ? fdate(i.due) : "—", Number(i.amount).toLocaleString("en-US"), i.paid ? "مدفوعة" : idxs.indexOf(k) >= 0 ? "مطلوبة" : "قادمة"].forEach(function (x) { tr.appendChild(h("td", { text: x })); }); t.appendChild(tr); });
+    var recip = [p.owner && ("السيد / " + p.owner + " المحترم"), p.company, [p.city, p.district].filter(Boolean).join("، "), p.phone && ("جوال: " + p.phone)].filter(Boolean);
+    var bank = S.settings.bank || {}, signer = (S.settings.signer || "").trim();
+    clear($print);
+    $print.appendChild(h("div", { class: "lt" }, h("div", { class: "bar2" }), h("h1", { text: "خطاب مطالبة مالية" }),
+      h("div", { class: "m" }, h("span", { text: "التاريخ: " + fdate(today()) }), h("span", { text: "الرقم المرجعي: " + ref })),
+      h("p", {}, recip.join("\n")), h("p", { text: fill(tpl("letterIntro", DEF_INTRO), v) }), t,
+      h("div", { class: "box" }, h("div", {}, h("div", { text: "المبلغ المطلوب سداده" }), h("b", { text: money(v._amt) }), h("div", { text: "فقط " + words(v._amt) + " ريال سعودي لا غير" })), h("div", {}, h("div", { text: "إجمالي المشروع: " + money(price) }), h("div", { text: "المدفوع: " + money(paid) }), h("div", { text: "المتبقي: " + money(Math.max(0, price - paid)) }))),
+      (bank.bank || bank.holder || bank.iban) ? h("div", { class: "bank", text: "بيانات السداد: " + bankText() }) : null,
+      h("p", { text: fill(tpl("letterOutro", DEF_OUTRO), v) }),
+      h("div", { class: "sig" }, h("div", { text: "الختم" }), h("div", { text: signer || "التوقيع" }))));
+  }
+
+  // ======================= الإعدادات =======================
+  function openSettings() {
+    var b = S.settings.bank || {}; S.settings.bank = b; var saved = h("div", { class: "saved" });
+    function f(label, get, set, dir) { var i = h("input", { value: get() || "", maxlength: 60, dir: dir || null }); i.addEventListener("input", function () { set(i.value); saved.textContent = "يُحفظ تلقائياً..."; saveSettingsSoon(function () { saved.textContent = "تم الحفظ ✓"; }); }); return h("label", { class: "lbl" }, label, i); }
+    sheet("إعدادات الخطابات", [
+      h("p", { class: "mut", text: "تظهر هذه البيانات في الخطاب والرسالة. لا يُكتب اسم أي شركة تلقائياً." }),
+      f("اسم البنك", function () { return b.bank; }, function (v) { b.bank = v; }), f("اسم صاحب الحساب", function () { return b.holder; }, function (v) { b.holder = v; }),
+      f("رقم الآيبان", function () { return b.iban; }, function (v) { b.iban = v.toUpperCase(); }, "ltr"), f("اسم الموقِّع أسفل الخطاب (اختياري)", function () { return S.settings.signer; }, function (v) { S.settings.signer = v; }), saved,
+      h("button", { class: "btn ghost block", type: "button", text: "إعادة كل القوالب للصيغة الأصلية", onclick: function () { ["msgTpl", "letterIntro", "letterOutro"].forEach(function (k) { delete S.settings[k]; }); saveSettings().then(function () { toast("تمت الإعادة"); }); } })]);
+  }
+
+  // ======================= التوجيه =======================
+  function route() {
+    var hh = location.hash.replace(/^#/, ""), m;
+    document.querySelectorAll(".ov").forEach(function (o) { o.remove(); });
+    window.scrollTo(0, 0);
+    if (hh === "new") return viewForm(null);
+    if ((m = hh.match(/^edit\/(.+)$/))) { var e = S.projects.filter(function (x) { return x.id === m[1]; })[0]; return e ? viewForm(e) : viewList(); }
+    if ((m = hh.match(/^p\/(.+)$/))) { var p = S.projects.filter(function (x) { return x.id === m[1]; })[0]; if (p) { if (!CUR || CUR.id !== p.id) TAB = "pay"; return viewDetail(p); } }
+    viewList();
+  }
+  window.addEventListener("hashchange", route);
+  clear($app); $app.appendChild(h("div", { class: "emp", text: "جارٍ التحميل..." }));
+  AUTH.restore().then(function (ok) {
+    if (!ok) { location.replace("gate.html"); return; }
+    return loadAll().then(route).catch(function (e) { clear($app); $app.appendChild(h("div", { class: "emp" }, h("p", { text: e.message }), h("a", { class: "btn", href: "gate.html", text: "العودة للبوابة" }))); });
+  });
+  if ("serviceWorker" in navigator) addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
+})();

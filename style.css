@@ -296,3 +296,10 @@ nav a.on::after{content:"";position:absolute;inset:auto 0 -6px 0;height:2px;bord
 
 /* الشريط على الجوال */
 .strip-vp{overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+
+/* ===== نافذة كلمة المرور + أزرار مشتركة (auth.js) ===== */
+.auth-ov{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.72);display:grid;place-items:center;padding:20px;backdrop-filter:blur(6px)}
+.auth-box{width:min(420px,100%);background:var(--bg2);border:1px solid var(--line);border-radius:20px;padding:24px;display:grid;gap:12px}
+.auth-box h2{margin:0}.auth-box input{background:var(--bg);border:1px solid var(--line);color:var(--tx);border-radius:12px;padding:12px 14px;font:inherit}
+.linkbtn{background:none;border:0;color:var(--ac2);text-decoration:underline;padding:6px 0;justify-self:start}
+.msg{color:var(--ac2);min-height:1.4em;margin:0}

@@ -131,7 +131,7 @@
   nav.addEventListener("click", function (e) { if (e.target.tagName === "A") { nav.classList.remove("open"); burger.setAttribute("aria-expanded", false); } });
 
   // ---------- اختصار لوحة التحكم: Ctrl + Shift + Z ----------
-  function goAdmin() { location.href = "admin.html"; }
+  function goAdmin() { location.href = "gate.html"; }
   document.addEventListener("keydown", function (e) {
     var isZ = e.code === "KeyZ" || String(e.key).toLowerCase() === "z";
     if (!(e.ctrlKey || e.metaKey) || !e.shiftKey || !isZ) return;
@@ -139,6 +139,18 @@
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (t && t.isContentEditable)) return;
     e.preventDefault(); goAdmin();
   });
+  if ("serviceWorker" in navigator) addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
+  // الشعار: 5 ضغطات سريعة تفتح بوابة التحكم (ضغطة واحدة تعمل كالمعتاد)
+  (function () {
+    var n = 0, timer = null, home = /(^|\/)(index\.html)?$/.test(location.pathname);
+    [].forEach.call(document.querySelectorAll(".brand, .mark"), function (b) {
+      b.addEventListener("click", function (e) {
+        n++; clearTimeout(timer); timer = setTimeout(function () { n = 0; }, 2000);
+        if (n >= 5) { e.preventDefault(); n = 0; goAdmin(); }
+        else if (home && b.tagName === "A") { e.preventDefault(); window.scrollTo({ top: 0, behavior: "smooth" }); }
+      });
+    });
+  })();
   // بديل للجوال: اضغط على علامة © في أسفل الصفحة 5 مرات بسرعة
   (function () {
     var n = 0, timer = null;
