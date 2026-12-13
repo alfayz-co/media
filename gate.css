@@ -1,7 +1,7 @@
 .gate{min-height:100vh;display:grid;place-items:start center;background:radial-gradient(800px 420px at 50% -80px,rgba(217,142,69,.22),transparent 70%),var(--bg)}
 .g-wrap{width:min(460px,100%);padding:max(28px,env(safe-area-inset-top)) 20px 40px;text-align:center}
 .g-logo{width:150px;height:150px;margin:6px auto 4px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle,rgba(217,142,69,.28),transparent 70%);animation:float 4.5s ease-in-out infinite,glow 3s ease-in-out infinite}
-.g-logo img{width:104px;height:auto}
+.g-logo img{width:112px;max-width:none;height:auto;display:block}
 .gate h1{margin:6px 0 0;font-size:calc(28px*var(--fs,1));font-weight:900}
 .g-date{color:var(--mut);margin:0 0 18px;font-size:14px}
 .g-login{display:grid;gap:12px;text-align:right;background:var(--bg2);border:1px solid var(--line);border-radius:20px;padding:20px}
@@ -11,7 +11,7 @@
 .g-tiles{display:grid;gap:12px;margin-top:8px;text-align:right}
 .tile{display:flex;align-items:center;gap:14px;padding:18px;background:var(--bg2);border:1px solid var(--line);border-radius:20px;transition:transform .25s,border-color .25s,box-shadow .25s}
 .tile:hover,.tile:active{transform:translateY(-3px);border-color:var(--ac);box-shadow:0 14px 34px rgba(0,0,0,.45)}
-.tile .ico{font-size:38px;line-height:1}
+.tile .gi{width:56px;height:56px;flex-shrink:0;display:grid;place-items:center;font-size:34px;line-height:1;border-radius:16px;background:rgba(255,255,255,.04)}
 .tile .tx{flex:1;display:grid}.tile b{font-size:calc(20px*var(--fs,1))}.tile small{color:var(--mut);font-size:13px}
 .tile .arr{font-size:26px;color:var(--ac2);transition:transform .25s}.tile:hover .arr{transform:translateX(-5px)}
 .tile.t1{border-color:rgba(217,142,69,.6);background:linear-gradient(135deg,rgba(217,142,69,.16),var(--bg2))}
@@ -23,3 +23,6 @@
 @keyframes glow{0%,100%{box-shadow:0 0 0 0 rgba(217,142,69,.4)}50%{box-shadow:0 0 38px 6px rgba(217,142,69,.3)}}
 @media (prefers-reduced-motion:reduce){.a,.g-logo{animation:none!important}}
 [hidden]{display:none!important}
+
+.tile .tx{min-width:0}.tile small{line-height:1.5}
+@media (max-width:420px){.tile{padding:14px}.tile .gi{width:48px;height:48px;font-size:28px}.tile b{font-size:calc(18px*var(--fs,1))}}
