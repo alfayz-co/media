@@ -75,3 +75,10 @@
 [hidden]{display:none!important}
 
 .sum.s3{grid-template-columns:repeat(3,1fr)}.sum.s3 b{font-size:calc(15px*var(--fs,1))}
+
+/* الصورة تظهر كاملة دون قص، مصغّرة على قد المساحة المتاحة */
+.pth{background:#14110f}.pth img{object-fit:contain!important}
+.pimg{height:150px;background:#14110f}.pimg img{object-fit:contain!important}
+.pimg.form{height:130px}
+.backb{display:inline-flex;align-items:center;gap:6px;margin:4px 0 8px;padding:9px 16px;border-radius:12px;border:1px solid var(--line);background:var(--bg2);color:var(--tx);font-weight:700}
+.backb:hover{border-color:var(--ac);color:var(--ac2)}

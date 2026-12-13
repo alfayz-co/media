@@ -151,7 +151,9 @@
     p = p ? JSON.parse(JSON.stringify(p)) : { id: uid(), name: "", owner: "", company: "", phone: "", city: "", district: "", location: "", lat: null, lng: null, image: "", price: 0, installments: [], expenses: [], notes: "" };
     var newFile = null, rows = (p.installments || []).map(function (i) { return { title: i.title, amount: i.amount, due: i.due || "", paid: !!i.paid, paidAt: i.paidAt || "" }; });
     $app.appendChild(h("div", { class: "tb" }, h("button", { class: "ib", type: "button", text: "›", onclick: function () { history.back(); } }), h("h1", { text: isNew ? "مشروع جديد" : "تعديل المشروع" }), h("span", { class: "ib", text: "" })));
-    var ph = h("div", { class: "pimg" }); imgInto(ph, p.image, "📷");
+    var backTop = h("button", { class: "backb", type: "button", text: "→ رجوع لمشاريعي", onclick: function () { location.hash = ""; } });
+    $app.appendChild(backTop);
+    var ph = h("div", { class: "pimg form" }); imgInto(ph, p.image, "📷");
     var file = h("input", { type: "file", accept: "image/*" });
     file.addEventListener("change", function () { if (file.files[0]) { newFile = file.files[0]; var u = URL.createObjectURL(newFile); clear(ph); var im = new Image(); im.src = u; ph.appendChild(im); } });
     $app.appendChild(ph); $app.appendChild(h("label", { class: "lbl" }, "صورة المشروع", file));
@@ -217,6 +219,7 @@
       }).then(loadAll).then(function () { location.hash = "#p/" + p.id; }).catch(function (e) { save.disabled = false; msg.className = "saved bad"; msg.textContent = e.message; });
     } });
     $app.appendChild(msg); $app.appendChild(save);
+    $app.appendChild(h("button", { class: "btn ghost block", type: "button", text: "→ رجوع لمشاريعي", onclick: function () { location.hash = ""; } }));
   }
   function pickFields(p) { var o = {}; ["name", "owner", "company", "phone", "city", "district", "location", "lat", "lng", "image", "price", "installments", "expenses", "notes"].forEach(function (k) { o[k] = p[k]; }); return o; }
 
@@ -224,6 +227,7 @@
   function viewDetail(p) {
     CUR = p; clear($app);
     $app.appendChild(h("div", { class: "tb" }, h("a", { class: "ib", href: "#", text: "›", onclick: function (e) { e.preventDefault(); location.hash = ""; } }), h("h1", { text: p.name }), h("button", { class: "ib", type: "button", text: "✎", "aria-label": "تعديل", onclick: function () { location.hash = "#edit/" + p.id; } })));
+    $app.appendChild(h("button", { class: "backb", type: "button", text: "→ رجوع لمشاريعي", onclick: function () { location.hash = ""; } }));
     var ph = h("div", { class: "pimg" }); $app.appendChild(ph); imgInto(ph, p.image);
     var paid = paidSum(p), price = Number(p.price) || 0, exp = expSum(p);
     $app.appendChild(h("div", { class: "cd" }, h("div", { class: "rw" }, h("div", { class: "t" }, h("b", { text: p.owner || "—" }), h("div", { class: "mut", text: [p.company, [p.city, p.district].filter(Boolean).join("، ")].filter(Boolean).join(" · ") })), h("span", { class: "st " + STL[status(p)][1], text: STL[status(p)][0] })),
