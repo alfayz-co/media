@@ -1,7 +1,7 @@
 /* خدمة التخزين المؤقت: تجعل التطبيق يفتح بسرعة وبدون إنترنت للملفات الثابتة فقط.
    طلبات قاعدة البيانات (Supabase) لا تُخزَّن أبداً حتى لا تبقى بيانات العملاء على الجهاز. */
 var V = "alf-v1";
-var CORE = ["gate.html", "gate.css", "gate.js", "auth.js", "lib.js", "config.js", "style.css", "projects.html", "projects.css", "projects.js", "islamic.html", "islamic.js", "icons/icon-192.png", "assets/logo-mark.png"];
+var CORE = ["gate.html", "gate.css", "gate.js", "auth.js", "logo.js", "logofx.css", "lib.js", "config.js", "style.css", "projects.html", "projects.css", "projects.js", "islamic.html", "islamic.js", "icons/icon-192.png", "assets/logo-mark.png"];
 self.addEventListener("install", function (e) { e.waitUntil(caches.open(V).then(function (c) { return Promise.all(CORE.map(function (u) { return c.add(u).catch(function () {}); })); }).then(function () { return self.skipWaiting(); })); });
 self.addEventListener("activate", function (e) { e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k !== V; }).map(function (k) { return caches.delete(k); })); }).then(function () { return self.clients.claim(); })); });
 self.addEventListener("fetch", function (e) {

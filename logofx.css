@@ -1,0 +1,28 @@
+/* حركات الشعار: تُختار من غرفة التحكم > الهوية والمظهر */
+@keyframes fx-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+html[data-fx="pulse"] img.fx,html[data-fx="pulse"] .orbit .mark,.fxp[data-p="pulse"] img{animation:fx-pulse 2.2s ease-in-out infinite!important}
+@keyframes fx-glow{0%,100%{filter:drop-shadow(0 0 2px rgba(240,194,122,.2))}50%{filter:drop-shadow(0 0 18px rgba(240,194,122,.95))}}
+html[data-fx="glow"] img.fx,html[data-fx="glow"] .orbit .mark,.fxp[data-p="glow"] img{animation:fx-glow 2.6s ease-in-out infinite!important}
+@keyframes fx-flip{0%,55%{transform:perspective(500px) rotateY(0)}80%{transform:perspective(500px) rotateY(180deg)}100%{transform:perspective(500px) rotateY(360deg)}}
+html[data-fx="flip"] img.fx,html[data-fx="flip"] .orbit .mark,.fxp[data-p="flip"] img{animation:fx-flip 5s ease-in-out infinite!important}
+@keyframes fx-swing{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(7deg)}}
+html[data-fx="swing"] img.fx,html[data-fx="swing"] .orbit .mark,.fxp[data-p="swing"] img{animation:fx-swing 3s ease-in-out infinite;transform-origin:50% 10%!important}
+@keyframes fx-bounce{0%,100%{transform:translateY(0)}30%{transform:translateY(-16px)}50%{transform:translateY(0)}65%{transform:translateY(-6px)}80%{transform:translateY(0)}}
+html[data-fx="bounce"] img.fx,html[data-fx="bounce"] .orbit .mark,.fxp[data-p="bounce"] img{animation:fx-bounce 2.4s ease-out infinite!important}
+@keyframes fx-shine{0%,100%{filter:brightness(1)}45%{filter:brightness(1.9) saturate(1.3)}60%{filter:brightness(1)}}
+html[data-fx="shine"] img.fx,html[data-fx="shine"] .orbit .mark,.fxp[data-p="shine"] img{animation:fx-shine 3s ease-in-out infinite!important}
+@keyframes fx-rec{0%,100%{opacity:1}50%{opacity:.2}}
+html[data-fx="rec"] img.fx,html[data-fx="rec"] .orbit .mark,.fxp[data-p="rec"] img{animation:fx-rec 1.2s steps(2,end) infinite!important}
+@keyframes fx-zoom{0%,100%{transform:scale(1) rotate(0)}50%{transform:scale(1.18) rotate(3deg)}}
+html[data-fx="zoom"] img.fx,html[data-fx="zoom"] .orbit .mark,.fxp[data-p="zoom"] img{animation:fx-zoom 4s ease-in-out infinite!important}
+html[data-fx="none"] img.fx,html[data-fx="none"] .orbit .mark,.fxp[data-p="none"] img{animation:none!important}
+.fxp[data-p="float"] img{animation:fxfl 4s ease-in-out infinite}@keyframes fxfl{50%{transform:translateY(-8px)}}
+html[data-fx] .g-logo{animation:glow 3s ease-in-out infinite!important}
+img.fx{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none}
+.fxbar{display:flex;align-items:center;justify-content:center;gap:8px;height:46px;background:rgba(13,12,11,.96);position:sticky;top:0;z-index:30;border-bottom:1px solid rgba(240,194,122,.14);color:#f0c27a;font-weight:900;font-size:15px;-webkit-user-select:none;user-select:none}
+.fxbar img{height:30px;width:auto}
+body.adm .fxbar{position:static;margin:-8px -8px 10px;border-radius:0}
+.fxgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;margin-top:8px}
+.fxp{background:#14110f;border:2px solid #3a3228;border-radius:14px;padding:12px 6px 8px;color:#e8e2d9;font:inherit;font-size:13px;cursor:pointer;display:grid;gap:6px;justify-items:center;overflow:hidden}
+.fxp img{width:56px;height:auto}.fxp.on{border-color:#f0c27a;background:#241c10}.fxp:hover{border-color:#a97e3a}
+@media (prefers-reduced-motion:reduce){html[data-fx] img.fx,html[data-fx] .orbit .mark,.fxp img,.fxbar img{animation:none!important}}

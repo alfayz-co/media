@@ -263,6 +263,7 @@
       { k: "ui.fs", l: "حجم الكتابة في الموقع كله", range: [80, 130, 5], def: 100 },
       { k: "ui.is", l: "حجم الأيقونات (الخدمات، السوشيال، أزرار واتساب والاتصال)", range: [60, 180, 5], def: 100 },
       { k: "ui.ss", l: "حجم الشعار والأزرار والأشكال", range: [70, 150, 5], def: 100 },
+      { k: "ui.logoFx", l: "حركة الشعار (تظهر في الموقع والبوابة والتطبيقات). اختر وشاهد المعاينة:", fx: 1 },
       { k: "ui.glow", l: "ضوء خفيف يتبع مؤشر الماوس (الكمبيوتر فقط)", check: 1 }
     ],
     contact: [
@@ -363,6 +364,21 @@
           }
           if (file) return uploadImage(file, "site", spec.max || 1200, spec.png ? "image/png" : "image/jpeg").then(function (p) { if (f.cur) ctx.olds.push(f.cur); f.cur = p; A.setPath(next, spec.k, p); });
           if (f.removed) { if (f.cur) ctx.olds.push(f.cur); f.cur = ""; A.delPath(next, spec.k); }
+        };
+      } else if (spec.fx) {
+        var FXL = [["float", "عائم (الافتراضي)"], ["pulse", "نبض"], ["glow", "توهج"], ["flip", "دوران 3D"], ["swing", "تأرجح"], ["bounce", "قفز"], ["shine", "لمعان"], ["rec", "وميض REC"], ["zoom", "تنفّس"], ["none", "ثابت"]];
+        var fxv = typeof cur === "string" && FXL.some(function (x) { return x[0] === cur; }) ? cur : "float";
+        var fg = el("div", "fxgrid");
+        FXL.forEach(function (x) {
+          var b = el("button", "fxp" + (x[0] === fxv ? " on" : "")); b.type = "button"; b.dataset.p = x[0];
+          var im = el("img"); im.src = "assets/logo-mark.png"; im.alt = ""; im.width = 56; im.height = 41; b.appendChild(im); b.appendChild(el("span", "", x[1]));
+          b.addEventListener("click", function () { fxv = x[0]; [].forEach.call(fg.children, function (c) { c.classList.toggle("on", c === b); }); });
+          fg.appendChild(b);
+        });
+        node = el("div"); node.appendChild(el("b", "", spec.l)); node.appendChild(fg);
+        f.collect = function (next) {
+          if (fxv === "float") { A.delPath(next, spec.k); try { localStorage.removeItem("alf_fx"); delete document.documentElement.dataset.fx; } catch (e) {} }
+          else { A.setPath(next, spec.k, fxv); try { localStorage.setItem("alf_fx", fxv); document.documentElement.dataset.fx = fxv; } catch (e) {} }
         };
       } else if (spec.range) {
         var rg = el("input"); rg.type = "range"; rg.min = spec.range[0]; rg.max = spec.range[1]; rg.step = spec.range[2]; rg.value = typeof cur === "number" ? cur : spec.def;

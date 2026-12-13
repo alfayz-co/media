@@ -79,6 +79,7 @@
   // مقاسات النصوص والأيقونات والأشكال من لوحة الإدارة
   (function () {
     var ui = C.ui || {}, rs2 = document.documentElement.style;
+    try { var fxv = ui.logoFx || ""; if (fxv) { document.documentElement.dataset.fx = fxv; localStorage.setItem("alf_fx", fxv); } else { delete document.documentElement.dataset.fx; localStorage.removeItem("alf_fx"); } } catch (e) {}
     function pct(v, d) { v = +v; return (v >= 50 && v <= 200 ? v : d) / 100; }
     rs2.setProperty("--fs", pct(ui.fs, 100)); rs2.setProperty("--is", pct(ui.is, 100)); rs2.setProperty("--ss", pct(ui.ss, 100));
   })();
@@ -144,19 +145,7 @@
   (function () {
     var n = 0, timer = null, home = /(^|\/)(index\.html)?$/.test(location.pathname);
     [].forEach.call(document.querySelectorAll(".brand, .mark"), function (b) {
-      // ضغطة مطوّلة (٧٠٠ مللي ثانية) تفتح البوابة
-      var lp = null, fired = false, sx = 0, sy = 0;
-      b.style.webkitTouchCallout = "none"; b.style.userSelect = "none"; b.style.webkitUserSelect = "none";
-      function cancel() { clearTimeout(lp); lp = null; }
-      b.addEventListener("pointerdown", function (e) {
-        fired = false; sx = e.clientX; sy = e.clientY; cancel();
-        lp = setTimeout(function () { fired = true; if (navigator.vibrate) try { navigator.vibrate(30); } catch (x) {} goAdmin(); }, 700);
-      });
-      b.addEventListener("pointermove", function (e) { if (lp && (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10)) cancel(); });
-      ["pointerup", "pointercancel", "pointerleave"].forEach(function (t) { b.addEventListener(t, cancel); });
-      b.addEventListener("contextmenu", function (e) { e.preventDefault(); });
       b.addEventListener("click", function (e) {
-        if (fired) { e.preventDefault(); fired = false; return; }
         n++; clearTimeout(timer); timer = setTimeout(function () { n = 0; }, 2000);
         if (n >= 5) { e.preventDefault(); n = 0; goAdmin(); }
         else if (home && b.tagName === "A") { e.preventDefault(); window.scrollTo({ top: 0, behavior: "smooth" }); }

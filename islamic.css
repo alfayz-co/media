@@ -42,3 +42,5 @@
 
 .chips{scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
 .nav2 .gt{color:var(--ac2);display:grid;justify-items:center;font-size:12px;gap:2px;padding:4px 10px;text-decoration:none}.nav2 .gt span{font-size:22px}
+
+.tb{top:46px}

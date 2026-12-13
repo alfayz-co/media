@@ -85,3 +85,5 @@
 
 .kd{font-size:11px;padding:2px 9px;border-radius:99px;font-weight:700;border:1px solid var(--line);color:var(--mut);display:inline-block;margin-top:4px;width:max-content}.kd.new{color:#7ec8ff;border-color:rgba(126,200,255,.4)}.kd.old{color:#c9a96e;border-color:rgba(201,169,110,.4)}
 .navrow{display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 8px}.navrow .backb{margin:0;text-decoration:none;padding:7px 14px;font-size:14px}
+
+.tb{top:46px}
