@@ -61,7 +61,10 @@
   var SUR_PAGE = [1,2,50,77,106,128,151,177,187,208,221,235,249,255,262,267,282,293,305,312,322,332,342,350,359,367,377,385,396,404,411,415,418,428,434,440,446,453,458,467,477,483,489,496,499,502,507,511,515,518,520,523,526,528,531,534,537,542,545,549,551,553,554,556,558,560,562,564,566,568,570,572,574,575,577,578,580,582,583,585,586,587,587,589,590,591,591,592,593,594,595,595,596,596,597,597,598,598,599,599,600,600,601,601,601,602,602,602,603,603,603,604,604,604];
   var SUR_NAMES = ["الفاتحة","البقرة","آل عمران","النساء","المائدة","الأنعام","الأعراف","الأنفال","التوبة","يونس","هود","يوسف","الرعد","إبراهيم","الحجر","النحل","الإسراء","الكهف","مريم","طه","الأنبياء","الحج","المؤمنون","النور","الفرقان","الشعراء","النمل","القصص","العنكبوت","الروم","لقمان","السجدة","الأحزاب","سبأ","فاطر","يس","الصافات","ص","الزمر","غافر","فصلت","الشورى","الزخرف","الدخان","الجاثية","الأحقاف","محمد","الفتح","الحجرات","ق","الذاريات","الطور","النجم","القمر","الرحمن","الواقعة","الحديد","المجادلة","الحشر","الممتحنة","الصف","الجمعة","المنافقون","التغابن","الطلاق","التحريم","الملك","القلم","الحاقة","المعارج","نوح","الجن","المزمل","المدثر","القيامة","الإنسان","المرسلات","النبأ","النازعات","عبس","التكوير","الانفطار","المطففين","الانشقاق","البروج","الطارق","الأعلى","الغاشية","الفجر","البلد","الشمس","الليل","الضحى","الشرح","التين","العلق","القدر","البينة","الزلزلة","العاديات","القارعة","التكاثر","العصر","الهمزة","الفيل","قريش","الماعون","الكوثر","الكافرون","النصر","المسد","الإخلاص","الفلق","الناس"];
   var JUZ_PAGE = [1,22,42,62,82,102,121,142,162,182,201,222,242,262,282,302,322,342,362,382,402,422,442,462,482,502,522,542,562,582];
-  var RECS = [["ar.alafasy", "مشاري العفاسي"], ["ar.husary", "محمود الحصري"], ["ar.abdulbasitmurattal", "عبد الباسط (مرتل)"], ["ar.minshawi", "المنشاوي"]];
+  var RECS = [["ar.alafasy", "مشاري العفاسي"], ["ar.husary", "محمود الحصري"], ["ar.abdulbasitmurattal", "عبد الباسط (مرتل)"], ["ar.minshawi", "المنشاوي"], ["ev.Nasser_Alqatami_128kbps", "ناصر القطامي"]];
+  // رابط آية: قراء islamic.network بالرقم العام، وناصر القطامي من everyayah بصيغة سورة+آية (3 خانات لكل منهما)
+  function pad3(n) { return ("00" + n).slice(-3); }
+  function ayahUrl(r, s, a, g) { return /^ev\./.test(r) ? "https://everyayah.com/data/" + r.slice(3) + "/" + pad3(s) + pad3(a) + ".mp3" : "https://cdn.islamic.network/quran/audio/128/" + r + "/" + g + ".mp3"; }
   var cache = {}, cur = LS.get("is_page", 1), playing = false, queue = [], qi = 0, rec = LS.get("is_rec", "ar.alafasy");
   function getPage(n) {
     if (cache[n]) return Promise.resolve(cache[n]);
@@ -98,7 +101,7 @@
     function stop() { playing = false; if (audio) audio.pause(); pp.textContent = "▶"; hl(-1); }
     function play(i) {
       if (!queue.length) return; playing = true; qi = i; pp.textContent = "⏸"; hl(i);
-      var a = queue[i]; if (!audio) audio = new Audio(); audio.src = "https://cdn.islamic.network/quran/audio/128/" + rec + "/" + a.number + ".mp3";
+      var a = queue[i]; if (!audio) audio = new Audio(); audio.src = ayahUrl(rec, a.surah.number, a.numberInSurah, a.number);
       title.textContent = a.surah.name + " · آية " + ar(a.numberInSurah);
       audio.onended = function () { if (qi + 1 < queue.length) play(qi + 1); else if (cur < 604) { window._autoplay = true; go(cur + 1); } else stop(); };
       audio.onerror = function () { stop(); toast("تعذر تشغيل الصوت. تحقق من الإنترنت."); };
@@ -156,10 +159,11 @@
   }
   function playAyat(q, fallback) {
     var tk = ++dToken, nums = []; for (var a = q[1]; a <= q[2]; a++) nums.push(a);
-    Promise.all(nums.map(function (a) { return ayahNo(q[0], a); })).then(function (list) {
+    var recN = LS.get("is_rec", "ar.alafasy"), ev = /^ev\./.test(recN);
+    Promise.all(nums.map(function (a) { return ev ? Promise.resolve(0) : ayahNo(q[0], a); })).then(function (list) {
       var i = 0; (function next() {
         if (tk !== dToken || i >= list.length) return;
-        dAudio = new Audio("https://cdn.islamic.network/quran/audio/128/" + LS.get("is_rec", "ar.alafasy") + "/" + list[i++] + ".mp3");
+        dAudio = new Audio(ayahUrl(recN, q[0], nums[i], list[i])); i++;
         dAudio.onended = next; dAudio.onerror = function () { if (tk === dToken) fallback(); };
         dAudio.play().catch(function () { if (tk === dToken) fallback(); });
       })();
@@ -169,8 +173,11 @@
   function playDua(key, text) {
     stopDua(); var tk = dToken, q = QREF[key];
     var fb = function () { if (tk !== dToken) return; if (q) playAyat(q, function () { speak(text); }); else speak(text); };
-    dAudio = new Audio("audio/" + key + ".mp3");
-    dAudio.onerror = fb; dAudio.play().catch(fb);
+    // 1) ملف بصوت الشيخ المختار: audio/<الشيخ>/<المفتاح>.mp3  2) ملف عام: audio/<المفتاح>.mp3
+    var sheikh = LS.get("is_rec", "ar.alafasy").replace(/^(ar|ev)\./, "").split("_")[0].toLowerCase();
+    var gdone = false, generic = function () { if (tk !== dToken || gdone) return; gdone = true; var fdone = false, fb2 = function () { if (fdone) return; fdone = true; fb(); }; dAudio = new Audio("audio/" + key + ".mp3"); dAudio.onerror = fb2; dAudio.play().catch(fb2); };
+    dAudio = new Audio("audio/" + sheikh + "/" + key + ".mp3");
+    dAudio.onerror = generic; dAudio.play().catch(generic);
   }
   function viewDuas() {
     clear($app); var mine = LS.get("is_mine", []);
