@@ -97,3 +97,4 @@
 .lbx{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.92);display:grid;place-items:center;animation:fade .2s both;cursor:zoom-out}
 .lbx img{max-width:96vw;max-height:90vh;object-fit:contain;border-radius:10px}
 .lbx-x{position:absolute;top:max(14px,env(safe-area-inset-top));inset-inline-start:14px;width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:rgba(0,0,0,.6);color:#fff;font-size:26px;line-height:1}
+.box2{padding:12px 14px;display:grid;gap:10px}

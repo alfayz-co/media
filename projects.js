@@ -83,10 +83,46 @@
       AUTH.api("/rest/v1/app_private?select=data&id=eq.main")
     ]).then(function (r) { S.projects = r[0]; S.settings = (r[1][0] && r[1][0].data) || {}; });
   }
+  var BASE_FIELDS = ["name", "owner", "company", "phone", "city", "district", "location", "lat", "lng", "image", "price", "installments", "expenses", "notes", "status"];
+  // حقول بوابة العميل والنشر تُرسل فقط إن كانت أعمدتها موجودة (بعد تشغيل ملفات SQL) أو استُخدمت
+  function pickFields(p) {
+    var o = {}; BASE_FIELDS.forEach(function (k) { o[k] = p[k]; });
+    if ("progress" in p || (+p.progress || 0) > 0 || p.stage || p.drive_url || p.client_code) { o.progress = +p.progress || 0; o.stage = p.stage || ""; o.drive_url = p.drive_url || ""; o.client_code = p.client_code || ""; }
+    if ("published" in p || p.published || p.work_id) { o.published = !!p.published; o.work_id = p.work_id || ""; o.pub_title = p.pub_title || ""; o.pub_cat = p.pub_cat || ""; }
+    return o;
+  }
   function saveProject(p, fields) {
-    var body = {}; (fields || ["name", "owner", "company", "phone", "city", "district", "location", "lat", "lng", "image", "price", "installments", "expenses", "notes", "status"]).forEach(function (k) { body[k] = p[k]; });
+    var all = pickFields(p), body = {}; (fields || Object.keys(all)).forEach(function (k) { body[k] = all[k] !== undefined ? all[k] : p[k]; });
     body.updated_at = new Date().toISOString();
     return AUTH.api("/rest/v1/projects?id=eq." + encodeURIComponent(p.id), { method: "PATCH", json: body, prefer: "return=minimal" });
+  }
+  // ---- النشر في أعمال الموقع (جدول works العام: العنوان والصورة فقط، بدون أي بيانات للعميل) ----
+  function CATS() {
+    return AUTH.api("/rest/v1/site_settings?select=data&id=eq.main").then(function (r) { var sv = r[0] && r[0].data && r[0].data.services; return (Array.isArray(sv) && sv.length ? sv : (window.CONFIG || {}).services || []).map(function (x) { return x.title; }).filter(Boolean); }).catch(function () { return ((window.CONFIG || {}).services || []).map(function (x) { return x.title; }); });
+  }
+  var PUBURL = ((window.CONFIG || {}).supabaseUrl || "").replace(/\/+$/, "") + "/storage/v1/object/public/media/";
+  function pubPath(u) { return u && u.indexOf(PUBURL) === 0 ? u.slice(PUBURL.length) : ""; }
+  function syncPublic(p, newBlob) {
+    function rmFile(url) { var pp = pubPath(url); return pp ? AUTH.api("/storage/v1/object/media/" + pp, { method: "DELETE" }).catch(function () {}) : Promise.resolve(); }
+    if (!p.published) {
+      if (!p.work_id) return Promise.resolve();
+      return AUTH.api("/rest/v1/works?select=src&id=eq." + encodeURIComponent(p.work_id)).then(function (r) {
+        return AUTH.api("/rest/v1/works?id=eq." + encodeURIComponent(p.work_id), { method: "DELETE", prefer: "return=minimal" }).then(function () { return r[0] && rmFile(r[0].src); });
+      }).then(function () { p.work_id = ""; return saveProject(p, ["work_id", "published"]); });
+    }
+    var title = (p.pub_title || p.name).trim().slice(0, 80), cat = p.pub_cat;
+    function blob() { return newBlob ? Promise.resolve(newBlob) : AUTH.signed(p.image).then(function (u) { return fetch(u); }).then(function (r) { if (!r.ok) throw new Error("تعذر قراءة صورة المشروع"); return r.blob(); }); }
+    function putImage() { var path = "works/pj-" + p.id.slice(0, 8) + "-" + Date.now() + ".jpg"; return blob().then(function (b) { return AUTH.api("/storage/v1/object/media/" + path, { method: "POST", body: b, type: "image/jpeg" }); }).then(function () { return PUBURL + path; }); }
+    if (!p.work_id) {
+      return putImage().then(function (src) { return AUTH.api("/rest/v1/works", { method: "POST", json: { title: title, cat: cat, type: "image", src: src, thumb: "" } }); })
+        .then(function (rows) { p.work_id = rows[0].id; return saveProject(p, ["work_id", "published"]); });
+    }
+    return AUTH.api("/rest/v1/works?select=src&id=eq." + encodeURIComponent(p.work_id)).then(function (r) {
+      if (!r.length) { p.work_id = ""; return syncPublic(p, newBlob); }
+      var patch = { title: title, cat: cat }, old = r[0].src;
+      var step = newBlob ? putImage().then(function (src) { patch.src = src; }) : Promise.resolve();
+      return step.then(function () { return AUTH.api("/rest/v1/works?id=eq." + encodeURIComponent(p.work_id), { method: "PATCH", json: patch, prefer: "return=minimal" }); }).then(function () { if (patch.src) return rmFile(old); });
+    });
   }
   function shrink(file, max) {
     return createImageBitmap(file).then(function (b) {
@@ -167,7 +203,7 @@
   // ======================= النموذج =======================
   function viewForm(p) {
     var isNew = !p; clear($app);
-    p = p ? JSON.parse(JSON.stringify(p)) : { id: uid(), name: "", owner: "", company: "", phone: "", city: "", district: "", location: "", lat: null, lng: null, image: "", price: 0, installments: [], expenses: [], notes: "", status: "new", progress: 0, stage: "", drive_url: "", client_code: "" };
+    p = p ? JSON.parse(JSON.stringify(p)) : { id: uid(), name: "", owner: "", company: "", phone: "", city: "", district: "", location: "", lat: null, lng: null, image: "", price: 0, installments: [], expenses: [], notes: "", status: "new", progress: 0, stage: "", drive_url: "", client_code: "", published: false, work_id: "", pub_title: "", pub_cat: "" };
     var newFile = null, rows = (p.installments || []).map(function (i) { return { title: i.title, amount: i.amount, due: i.due || "", paid: !!i.paid, paidAt: i.paidAt || "" }; });
     $app.appendChild(h("div", { class: "tb" }, h("button", { class: "ib", type: "button", text: "›", onclick: function () { history.back(); } }), h("h1", { text: isNew ? "مشروع جديد" : "تعديل المشروع" }), gateBtn()));
     var backTop = navRow("→ رجوع لمشاريعي");
@@ -225,6 +261,16 @@
     if (rows.length) drawRows(); else if (!isNew) drawRows();
     var notes = h("textarea", { maxlength: 2000 }); notes.value = p.notes || ""; notes.addEventListener("input", function () { p.notes = notes.value; });
     $app.appendChild(h("label", { class: "lbl" }, "ملاحظات", notes));
+    // ---- ظهور المشروع في أعمال الموقع (الشريط المتحرك) ----
+    $app.appendChild(h("div", { class: "sec2", text: "الظهور في الموقع" }));
+    var pubBox = h("div", { class: "cd box2" }), pubOn = h("input", { type: "checkbox", checked: !!p.published });
+    var pt = h("input", { value: p.pub_title || "", placeholder: p.name || "عنوان العمل", maxlength: 80 }), pc = h("select");
+    pt.addEventListener("input", function () { p.pub_title = pt.value; }); pc.addEventListener("change", function () { p.pub_cat = pc.value; });
+    var pubFields = h("div", {}, h("label", { class: "lbl" }, "العنوان الذي يراه الزوار (لا تكتب اسم العميل)", pt), h("label", { class: "lbl" }, "القسم", pc), h("div", { class: "mut", text: "تُنشر صورة المشروع فقط مع العنوان. لا يظهر أي اسم أو رقم أو سعر." }));
+    pubFields.hidden = !p.published;
+    pubOn.addEventListener("change", function () { p.published = pubOn.checked; pubFields.hidden = !pubOn.checked; });
+    pubBox.appendChild(h("label", { class: "rad" }, pubOn, h("span", { text: "إظهار هذا المشروع في أعمال الموقع (الشريط المتحرك)" }))); pubBox.appendChild(pubFields); $app.appendChild(pubBox);
+    CATS().then(function (cs) { cs.forEach(function (c) { pc.appendChild(h("option", { value: c, text: c, selected: c === p.pub_cat })); }); if (!p.pub_cat && cs.length) p.pub_cat = cs[0]; });
     // ---- بوابة العميل: نسبة الإنجاز والمرحلة ورابط درايف وكود الدخول ----
     $app.appendChild(h("div", { class: "sec2", text: "بوابة العميل" }));
     var pr = h("input", { type: "range", min: 0, max: 100, step: 5, value: +p.progress || 0 }), pro = h("b", { text: (+p.progress || 0) + "%" });
@@ -244,20 +290,20 @@
       if (p.phone && !/^[\d+\s-]{7,20}$/.test(p.phone)) { msg.className = "saved bad"; msg.textContent = "رقم العميل غير صحيح."; return; }
       if (p.drive_url && !/^https:\/\/(drive|docs)\.google\.com\//i.test(p.drive_url)) { msg.className = "saved bad"; msg.textContent = "رابط درايف يجب أن يبدأ بـ https://drive.google.com/"; return; }
       if (p.location && !httpsUrl(p.location)) { msg.className = "saved bad"; msg.textContent = "رابط الموقع يجب أن يبدأ بـ https://"; return; }
+      if (p.published && !p.image && !newFile) { msg.className = "saved bad"; msg.textContent = "أضف صورة للمشروع قبل نشره في الموقع."; return; }
+      if (p.published && !p.pub_cat) { msg.className = "saved bad"; msg.textContent = "اختر قسم المشروع في الموقع."; return; }
       save.disabled = true; msg.className = "saved"; msg.textContent = "جارٍ الحفظ...";
-      var up = newFile ? shrink(newFile, 1200).then(function (b) { var path = "p/" + p.id + "-" + Date.now() + ".jpg"; return AUTH.upload(path, b).then(function () { var old = p.image; p.image = path; return old; }); }) : Promise.resolve(null);
+      var pubBlob = null;
+      var up = newFile ? shrink(newFile, 1200).then(function (b) { pubBlob = b; var path = "p/" + p.id + "-" + Date.now() + ".jpg"; return AUTH.upload(path, b).then(function () { var old = p.image; p.image = path; return old; }); }) : Promise.resolve(null);
       up.then(function (old) {
         var req = isNew ? AUTH.api("/rest/v1/projects", { method: "POST", json: Object.assign({ id: p.id }, pickFields(p)), prefer: "return=minimal" }) : saveProject(p);
-        return req.then(function () { if (old) AUTH.removeFile(old); });
-      }).then(loadAll).then(function () { location.hash = "#p/" + p.id; }).catch(function (e) { save.disabled = false; msg.className = "saved bad"; msg.textContent = e.message; });
+        return req.then(function () { if (old) AUTH.removeFile(old); }).then(function () { return syncPublic(p, pubBlob); });
+      }).then(loadAll).then(function () { location.hash = "#p/" + p.id; }).catch(function (e) { save.disabled = false; msg.className = "saved bad"; msg.textContent = /\(400\)/.test(e.message) ? "تعذر الحفظ. شغّل ملفي supabase-live.sql و supabase-publish.sql في Supabase أولاً." : e.message; });
     } });
     $app.appendChild(msg); $app.appendChild(save);
     $app.appendChild(h("button", { class: "btn ghost block", type: "button", text: "→ رجوع لمشاريعي", onclick: function () { location.hash = ""; } }));
   }
   function genCode() { var a = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", o = "", r = new Uint8Array(10); crypto.getRandomValues(r); for (var i = 0; i < 10; i++) o += a[r[i] % a.length]; return o; }
-  function pickFields(p) { var o = {}; ["name", "owner", "company", "phone", "city", "district", "location", "lat", "lng", "image", "price", "installments", "expenses", "notes", "status"].forEach(function (k) { o[k] = p[k]; }); if ((+p.progress || 0) > 0 || p.stage || p.drive_url || p.client_code) { o.progress = +p.progress || 0; o.stage = p.stage || ""; o.drive_url = p.drive_url || ""; o.client_code = p.client_code || ""; }
-    return o; }
-
   // ======================= التفاصيل =======================
   function viewDetail(p) {
     CUR = p; clear($app);
