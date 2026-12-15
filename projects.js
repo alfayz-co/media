@@ -101,6 +101,15 @@
     AUTH.signed(path).then(function (u) { if (!u) return; var im = new Image(); im.alt = ""; im.onload = function () { clear(box); box.appendChild(im); }; im.src = u; });
   }
 
+  // عرض الصورة كاملة عند الضغط على المصغّرة
+  function openImg(path, title) {
+    var ov = h("div", { class: "lbx", role: "dialog", "aria-label": title || "صورة المشروع" }), im = new Image(), x = h("button", { class: "lbx-x", type: "button", "aria-label": "إغلاق", text: "×" });
+    im.alt = title || ""; ov.appendChild(im); ov.appendChild(x); document.body.appendChild(ov);
+    function close() { ov.remove(); document.removeEventListener("keydown", esc); } function esc(e) { if (e.key === "Escape") close(); }
+    ov.addEventListener("click", close); document.addEventListener("keydown", esc);
+    AUTH.signed(path).then(function (u) { if (u) im.src = u; else close(); });
+  }
+
   // ---------- نافذة سفلية ----------
   function sheet(title, body) {
     var ov = h("div", { class: "ov" }), sh = h("div", { class: "sheet" });
@@ -254,9 +263,10 @@
     CUR = p; clear($app);
     $app.appendChild(h("div", { class: "tb" }, h("a", { class: "ib", href: "#", text: "›", onclick: function (e) { e.preventDefault(); location.hash = ""; } }), gateBtn(), h("h1", { text: p.name }), h("button", { class: "ib", type: "button", text: "✎", "aria-label": "تعديل", onclick: function () { location.hash = "#edit/" + p.id; } })));
     $app.appendChild(navRow("→ رجوع لمشاريعي"));
-    var ph = h("div", { class: "pimg" }); $app.appendChild(ph); imgInto(ph, p.image);
+    var th = null;
+    if (p.image) { th = h("button", { class: "pimg th", type: "button", "aria-label": "عرض صورة المشروع" }); imgInto(th, p.image); th.addEventListener("click", function () { openImg(p.image, p.name); }); }
     var paid = paidSum(p), price = Number(p.price) || 0, exp = expSum(p);
-    $app.appendChild(h("div", { class: "cd" }, h("div", { class: "rw" }, h("div", { class: "t" }, h("b", { text: p.owner || "—" }), h("div", { class: "mut", text: [p.company, [p.city, p.district].filter(Boolean).join("، ")].filter(Boolean).join(" · ") })), h("span", { class: "kd " + kindOf(p), text: kindOf(p) === "old" ? "قديم" : "جديد" }), h("span", { class: "st " + STL[status(p)][1], text: STL[status(p)][0] })),
+    $app.appendChild(h("div", { class: "cd" }, h("div", { class: "rw" }, th, h("div", { class: "t" }, h("b", { text: p.owner || "—" }), h("div", { class: "mut", text: [p.company, [p.city, p.district].filter(Boolean).join("، ")].filter(Boolean).join(" · ") })), h("span", { class: "kd " + kindOf(p), text: kindOf(p) === "old" ? "قديم" : "جديد" }), h("span", { class: "st " + STL[status(p)][1], text: STL[status(p)][0] })),
       h("div", { class: "rw" }, h("div", { class: "t mut", text: "المتبقي من " + money(price) }), h("b", { class: "warn", text: money(Math.max(0, price - paid)) }))));
     var acts = h("div", { class: "act" });
     if (p.phone) { acts.appendChild(h("a", { class: "wa", href: "https://wa.me/" + waPhone(p.phone), target: "_blank", rel: "noopener", text: "واتساب" })); acts.appendChild(h("a", { href: "tel:" + String(p.phone).replace(/[^\d+]/g, ""), text: "📞 اتصال" })); }

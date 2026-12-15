@@ -90,3 +90,10 @@
 
 .sec2{margin:18px 2px 4px;font-weight:800;color:var(--ac2)}
 @media print{.lt tr.ptr td{background:#eee;font-weight:700;text-align:right}}
+
+/* مصغّرة صورة المشروع في التفاصيل + عرض كامل عند الضغط */
+.pimg.th{width:64px;height:64px;min-width:64px;margin:0;margin-inline-end:12px;border-radius:14px;padding:0;border:1px solid var(--line);cursor:zoom-in;font-size:26px;background:#14110f}
+.pimg.th img{object-fit:cover!important}
+.lbx{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.92);display:grid;place-items:center;animation:fade .2s both;cursor:zoom-out}
+.lbx img{max-width:96vw;max-height:90vh;object-fit:contain;border-radius:10px}
+.lbx-x{position:absolute;top:max(14px,env(safe-area-inset-top));inset-inline-start:14px;width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:rgba(0,0,0,.6);color:#fff;font-size:26px;line-height:1}
