@@ -387,7 +387,21 @@
   }
 
   // ======================= المطالبة: رسالة نصية / PDF =======================
-  function bankText() { var b = S.settings.bank || {}; var l = []; if (b.bank) l.push("البنك: " + b.bank); if (b.holder) l.push("اسم الحساب: " + b.holder); if (b.iban) l.push("الآيبان: " + b.iban); return l.join(" · "); }
+  // آيبان سعودي: 24 خانة (SA + رقمان + 22) والتحقق بخوارزمية mod-97 لمنع أي خطأ في النسخ
+  function ibanClean(v) { return String(v || "").replace(/\s+/g, "").toUpperCase(); }
+  function ibanOk(v) {
+    v = ibanClean(v); if (!/^SA\d{22}$/.test(v)) return false;
+    var r = v.slice(4) + v.slice(0, 4), rem = 0; for (var i = 0; i < r.length; i++) { var c = r.charCodeAt(i), d = c >= 65 ? String(c - 55) : r[i]; for (var k = 0; k < d.length; k++) rem = (rem * 10 + (+d[k])) % 97; }
+    return rem === 1;
+  }
+  function ibanFmt(v) { return ibanClean(v).replace(/(.{4})/g, "$1 ").trim(); }
+  function bankText() {
+    var b = S.settings.bank || {}, l = [];
+    if (b.bank) l.push("البنك: " + b.bank); if (b.holder) l.push("اسم المستفيد: " + b.holder);
+    if (b.account) l.push("رقم الحساب: " + b.account);
+    if (b.iban) l.push("الآيبان: " + ibanClean(b.iban));
+    return l.join("\n");
+  }
   function fill(t, v) { return t.replace(/\{([^}]+)\}/g, function (m, k) { return v[k] != null ? v[k] : m; }); }
   // gs = [{ p: مشروع, idxs: [أرقام الدفعات المطلوبة] }] ويمكن أن تشمل أكثر من مشروع لنفس العميل
   function vars(gs, due) {
@@ -453,7 +467,33 @@
         add(area, h("div", { class: "mut", text: "من نافذة الطباعة اختر \"حفظ كملف PDF\" ثم أرسله للعميل." }));
       }
     }
-    var s = sheet("مطالبة بالدفع", [h("div", { class: "lbl", text: "الدفعات المطلوبة" }), list, h("label", { class: "lbl" }, "آخر موعد للسداد", due), tabs, area, saved]); render();
+    var bk = S.settings.bank || {}, bankCard = null;
+    if (bk.iban || bk.qr) {
+      var bad = bk.iban && !ibanOk(bk.iban), copyBtn = bk.iban ? h("button", { type: "button", text: "نسخ الآيبان", onclick: function () { (navigator.clipboard ? navigator.clipboard.writeText(ibanClean(bk.iban)) : Promise.reject()).then(function () { toast("تم نسخ الآيبان"); }).catch(function () { toast("تعذر النسخ"); }); } }) : null;
+      var shareBtn = bk.qr ? h("button", { type: "button", text: "إرسال صورة الباركود", onclick: function () {
+        fetch(bk.qr).then(function (r) { return r.blob(); }).then(function (bl) {
+          var f = new File([bl], "alfayz-bank-qr.png", { type: "image/png" });
+          if (navigator.canShare && navigator.canShare({ files: [f] })) return navigator.share({ files: [f], title: "بيانات الحساب" });
+          var a = document.createElement("a"); a.href = bk.qr; a.download = "alfayz-bank-qr.png"; document.body.appendChild(a); a.click(); a.remove(); toast("تم تنزيل الصورة، أرسلها للعميل");
+        }).catch(function () {});
+      } }) : null;
+      bankCard = h("div", { class: "cd bnk" }, bk.qr ? h("img", { src: bk.qr, alt: "باركود الحساب", width: 96, height: 96 }) : null,
+        h("div", { class: "t" }, h("b", { text: "بيانات التحويل المرفقة" }), bk.holder ? h("div", { text: bk.holder }) : null, bk.account ? h("div", { class: "mut", dir: "ltr", text: bk.account }) : null, bk.iban ? h("div", { class: bad ? "warn" : "ok", dir: "ltr", text: ibanFmt(bk.iban) + (bad ? "  ⚠ غير صحيح" : "  ✓") }) : null),
+        h("div", { class: "act" }, copyBtn, shareBtn));
+    } else bankCard = h("div", { class: "cd mut", text: "لم تُضف بيانات الحساب بعد. أضفها من ⚙ الإعدادات لتظهر في الرسالة والخطاب." });
+    var s = sheet("مطالبة بالدفع", [h("div", { class: "lbl", text: "الدفعات المطلوبة" }), list, h("label", { class: "lbl" }, "آخر موعد للسداد", due), bankCard, tabs, area, saved]); render();
+  }
+  // بلوك بيانات السداد في الخطاب: نص الحساب + الباركود
+  function bankBlock(b) {
+    if (!(b.bank || b.holder || b.account || b.iban || b.qr)) return null;
+    var rows = h("div", { class: "bk-rows" }, h("b", { text: "بيانات السداد" }));
+    if (b.holder) rows.appendChild(h("div", { text: "اسم المستفيد: " + b.holder }));
+    if (b.bank) rows.appendChild(h("div", { text: "البنك: " + b.bank }));
+    if (b.account) rows.appendChild(h("div", {}, "رقم الحساب: ", h("span", { class: "num", dir: "ltr", text: b.account })));
+    if (b.iban) rows.appendChild(h("div", {}, "الآيبان: ", h("span", { class: "num", dir: "ltr", text: ibanFmt(b.iban) })));
+    var box = h("div", { class: "bank bk" }, rows);
+    if (b.qr && /^data:image\/png;base64,/.test(b.qr)) box.appendChild(h("div", { class: "bk-qr" }, h("img", { src: b.qr, alt: "باركود الحساب", width: 110, height: 110 }), h("div", { text: "امسح الباركود من تطبيق بنكك لإضافة المستفيد" })));
+    return box;
   }
   function buildLetter(gs, due) {
     var v = vars(gs, due), multi = gs.length > 1, p = gs[0].p, price = v._price, paid = v._paid;
@@ -470,19 +510,34 @@
       h("div", { class: "m" }, h("span", { text: "التاريخ: " + fdate(today()) }), h("span", { text: "الرقم المرجعي: " + ref })),
       h("p", {}, recip.join("\n")), h("p", { text: fill(tpl("letterIntro", DEF_INTRO), v) }), t,
       h("div", { class: "box" }, h("div", {}, h("div", { text: "المبلغ المطلوب سداده" }), h("b", { text: money(v._amt) }), h("div", { text: "فقط " + words(v._amt) + " ريال سعودي لا غير" })), h("div", {}, h("div", { text: "إجمالي " + (multi ? "المشاريع" : "المشروع") + ": " + money(price) }), h("div", { text: "المدفوع: " + money(paid) }), h("div", { text: "المتبقي: " + money(Math.max(0, price - paid)) }))),
-      (bank.bank || bank.holder || bank.iban) ? h("div", { class: "bank", text: "بيانات السداد: " + bankText() }) : null,
+      bankBlock(bank),
       h("p", { text: fill(tpl("letterOutro", DEF_OUTRO), v) }),
       h("div", { class: "sig" }, h("div", { text: "الختم" }), h("div", { text: signer || "التوقيع" }))));
   }
 
   // ======================= الإعدادات =======================
+  function qrFromFile(file) {
+    return createImageBitmap(file).then(function (b) {
+      var side = Math.min(b.width, b.height), c = document.createElement("canvas"); c.width = c.height = 400;
+      c.getContext("2d").drawImage(b, (b.width - side) / 2, (b.height - side) / 2, side, side, 0, 0, 400, 400); return c.toDataURL("image/png");
+    });
+  }
   function openSettings() {
     var b = S.settings.bank || {}; S.settings.bank = b; var saved = h("div", { class: "saved" });
-    function f(label, get, set, dir) { var i = h("input", { value: get() || "", maxlength: 60, dir: dir || null }); i.addEventListener("input", function () { set(i.value); saved.textContent = "يُحفظ تلقائياً..."; saveSettingsSoon(function () { saved.textContent = "تم الحفظ ✓"; }); }); return h("label", { class: "lbl" }, label, i); }
+    function touch() { saved.textContent = "يُحفظ تلقائياً..."; saveSettingsSoon(function () { saved.textContent = "تم الحفظ ✓"; }); }
+    function f(label, get, set, dir, max) { var i = h("input", { value: get() || "", maxlength: max || 60, dir: dir || null }); i.addEventListener("input", function () { set(i.value); touch(); }); return h("label", { class: "lbl" }, label, i); }
+    var chk = h("div", { class: "saved" });
+    function ck() { var v = ibanClean(b.iban); chk.className = "saved" + (v && !ibanOk(v) ? " bad" : ""); chk.textContent = !v ? "" : ibanOk(v) ? "✓ الآيبان صحيح (24 خانة ويجتاز فحص التحقق)" : "⚠ الآيبان غير صحيح. راجع الأرقام (يجب SA ثم 22 رقماً)"; }
+    var ib = f("رقم الآيبان", function () { return b.iban; }, function (v) { b.iban = ibanClean(v); ck(); }, "ltr", 40); ck();
+    var qrBox = h("div", { class: "qrset" }), file = h("input", { type: "file", accept: "image/*" });
+    function drawQr() { clear(qrBox); if (b.qr && /^data:image\/png;base64,/.test(b.qr)) { var im = h("img", { src: b.qr, alt: "باركود الحساب", width: 120, height: 120 }); qrBox.appendChild(im); qrBox.appendChild(h("button", { class: "mini", type: "button", text: "حذف الباركود", onclick: function () { delete b.qr; drawQr(); touch(); } })); } else qrBox.appendChild(h("div", { class: "mut", text: "لا يوجد باركود." })); }
+    file.addEventListener("change", function () { if (!file.files[0]) return; qrFromFile(file.files[0]).then(function (u) { b.qr = u; drawQr(); touch(); }).catch(function () { toast("تعذر قراءة الصورة"); }); }); drawQr();
     sheet("إعدادات الخطابات", [
       h("p", { class: "mut", text: "تظهر هذه البيانات في الخطاب والرسالة. لا يُكتب اسم أي شركة تلقائياً." }),
-      f("اسم البنك", function () { return b.bank; }, function (v) { b.bank = v; }), f("اسم صاحب الحساب", function () { return b.holder; }, function (v) { b.holder = v; }),
-      f("رقم الآيبان", function () { return b.iban; }, function (v) { b.iban = v.toUpperCase(); }, "ltr"), f("اسم الموقِّع أسفل الخطاب (اختياري)", function () { return S.settings.signer; }, function (v) { S.settings.signer = v; }), saved,
+      f("اسم البنك (اختياري)", function () { return b.bank; }, function (v) { b.bank = v; }), f("اسم المستفيد (صاحب الحساب)", function () { return b.holder; }, function (v) { b.holder = v; }),
+      f("رقم الحساب", function () { return b.account; }, function (v) { b.account = v.replace(/[^\d]/g, ""); }, "ltr", 30), ib, chk,
+      h("div", { class: "lbl", text: "باركود الحساب (صورة QR من تطبيق البنك)" }), qrBox, file,
+      f("اسم الموقِّع أسفل الخطاب (اختياري)", function () { return S.settings.signer; }, function (v) { S.settings.signer = v; }), saved,
       h("button", { class: "btn ghost block", type: "button", text: "إعادة كل القوالب للصيغة الأصلية", onclick: function () { ["msgTpl", "letterIntro", "letterOutro"].forEach(function (k) { delete S.settings[k]; }); saveSettings().then(function () { toast("تمت الإعادة"); }); } })]);
   }
 
