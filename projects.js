@@ -122,6 +122,21 @@
       d.clients = list; return writeSite(d);
     });
   }
+  // تظبيط الصورة على مقاس بطاقة الشريط 16:10: قريبة من النسبة تُقصّ من المنتصف، والطويلة/العريضة تُعرض كاملة فوق خلفية مموّهة منها
+  function fit16x10(blob) {
+    return createImageBitmap(blob).then(function (b) {
+      var W = 1280, H = 800, c = document.createElement("canvas"); c.width = W; c.height = H; var x = c.getContext("2d"), r = b.width / b.height, T = W / H;
+      if (Math.abs(r / T - 1) <= 0.18) {
+        var sw = r > T ? b.height * T : b.width, sh = r > T ? b.height : b.width / T;
+        x.drawImage(b, (b.width - sw) / 2, (b.height - sh) / 2, sw, sh, 0, 0, W, H);
+      } else {
+        var bw = r > T ? b.height * T : b.width, bh = r > T ? b.height : b.width / T;
+        x.filter = "blur(28px) brightness(.55)"; x.drawImage(b, (b.width - bw) / 2, (b.height - bh) / 2, bw, bh, -40, -40, W + 80, H + 80); x.filter = "none";
+        var s = Math.min(W / b.width, H / b.height), dw = b.width * s, dh = b.height * s; x.drawImage(b, (W - dw) / 2, (H - dh) / 2, dw, dh);
+      }
+      return new Promise(function (res) { c.toBlob(res, "image/jpeg", 0.85); });
+    });
+  }
   function syncPublic(p, newBlob) {
     function rmFile(url) { var pp = pubPath(url); return pp ? AUTH.api("/storage/v1/object/media/" + pp, { method: "DELETE" }).catch(function () {}) : Promise.resolve(); }
     if (!p.published) {
@@ -132,7 +147,7 @@
     }
     var title = (p.pub_title || p.name).trim().slice(0, 80), cat = p.pub_cat;
     function blob() { return newBlob ? Promise.resolve(newBlob) : AUTH.signed(p.image).then(function (u) { return fetch(u); }).then(function (r) { if (!r.ok) throw new Error("تعذر قراءة صورة المشروع"); return r.blob(); }); }
-    function putImage() { var path = "works/pj-" + p.id.slice(0, 8) + "-" + Date.now() + ".jpg"; return blob().then(function (b) { return AUTH.api("/storage/v1/object/media/" + path, { method: "POST", body: b, type: "image/jpeg" }); }).then(function () { return PUBURL + path; }); }
+    function putImage() { var path = "works/pj-" + p.id.slice(0, 8) + "-" + Date.now() + ".jpg"; return blob().then(fit16x10).then(function (b) { return AUTH.api("/storage/v1/object/media/" + path, { method: "POST", body: b, type: "image/jpeg" }); }).then(function () { return PUBURL + path; }); }
     if (!p.work_id) {
       return putImage().then(function (src) { return AUTH.api("/rest/v1/works", { method: "POST", json: { title: title, cat: cat, type: "image", src: src, thumb: "" } }); })
         .then(function (rows) { p.work_id = rows[0].id; return saveProject(p, ["work_id", "published"]); });
@@ -286,7 +301,7 @@
     var pubBox = h("div", { class: "cd box2" }), pubOn = h("input", { type: "checkbox", checked: !!p.published });
     var pt = h("input", { value: p.pub_title || "", placeholder: p.name || "عنوان العمل", maxlength: 80 }), pc = h("select");
     pt.addEventListener("input", function () { p.pub_title = pt.value; }); pc.addEventListener("change", function () { p.pub_cat = pc.value; });
-    var pubFields = h("div", {}, h("label", { class: "lbl" }, "العنوان الذي يراه الزوار (لا تكتب اسم العميل)", pt), h("label", { class: "lbl" }, "القسم", pc), h("div", { class: "mut", text: "تُنشر صورة المشروع فقط مع العنوان. لا يظهر أي اسم أو رقم أو سعر." }));
+    var pubFields = h("div", {}, h("label", { class: "lbl" }, "العنوان الذي يراه الزوار (لا تكتب اسم العميل)", pt), h("label", { class: "lbl" }, "القسم", pc), h("div", { class: "mut", text: "تُنشر صورة المشروع فقط مع العنوان، وتُضبط تلقائيًا على مقاس الشريط (الصور الطويلة تظهر كاملة). لا يظهر أي اسم أو رقم أو سعر." }));
     pubFields.hidden = !p.published;
     pubOn.addEventListener("change", function () { p.published = pubOn.checked; pubFields.hidden = !pubOn.checked; });
     pubBox.appendChild(h("label", { class: "rad" }, pubOn, h("span", { text: "إظهار هذا المشروع في أعمال الموقع (الشريط المتحرك)" }))); pubBox.appendChild(pubFields); $app.appendChild(pubBox);
