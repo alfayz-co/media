@@ -292,6 +292,17 @@
     });
     var oo = el("option", "", "أخرى"); oo.value = "أخرى"; sel.appendChild(oo);
 
+    // عملاؤنا: أسماء فقط من إعدادات الموقع (تُدار من مشاريعي)
+    (function () {
+      var list = (C.clients || []).filter(function (c) { return c && typeof c.name === "string" && c.name.trim(); });
+      var sec = $("#clients"), tr = $("#clTrack");
+      if (!sec || !tr || !list.length) return;
+      var rep = list.length < 5 ? 1 : 2;
+      for (var r = 0; r < rep; r++) list.forEach(function (c) { tr.appendChild(el("span", "cl-i", c.name.trim())); });
+      if (rep === 1) tr.className += " st";
+      sec.hidden = false;
+    })();
+
     // الأرقام: من config.js إن وُجدت، وتعدّ من 0
     var stats = $("#stats");
     if (C.stats && C.stats.length) {

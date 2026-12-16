@@ -102,6 +102,26 @@
   }
   var PUBURL = ((window.CONFIG || {}).supabaseUrl || "").replace(/\/+$/, "") + "/storage/v1/object/public/media/";
   function pubPath(u) { return u && u.indexOf(PUBURL) === 0 ? u.slice(PUBURL.length) : ""; }
+  // ---- عملاؤنا: قائمة أسماء عامة في site_settings.data.clients (الاسم فقط، بدون أي بيانات أخرى) ----
+  function clientKey(p) { return p.id.slice(0, 8); }
+  function readSite() { return AUTH.api("/rest/v1/site_settings?select=data&id=eq.main").then(function (r) { return (r[0] && r[0].data) || null; }); }
+  function writeSite(d) {
+    return AUTH.api("/rest/v1/site_settings?id=eq.main", { method: "PATCH", json: { data: d, updated_at: new Date().toISOString() }, prefer: "return=representation" }).then(function (rows) {
+      if (Array.isArray(rows) && rows.length) return;
+      return AUTH.api("/rest/v1/site_settings", { method: "POST", json: { id: "main", data: d }, prefer: "return=minimal" });
+    });
+  }
+  function syncClient(p, on, name) {
+    return readSite().then(function (d) {
+      d = d || {}; var list = Array.isArray(d.clients) ? d.clients.slice() : [], k = clientKey(p), i = -1;
+      list.forEach(function (c, j) { if (c && c.pid === k) i = j; });
+      name = (name || "").trim().slice(0, 60);
+      if (!on || !name) { if (i < 0) return; list.splice(i, 1); }
+      else if (i >= 0) { if (list[i].name === name) return; list[i].name = name; }
+      else list.push({ pid: k, name: name });
+      d.clients = list; return writeSite(d);
+    });
+  }
   function syncPublic(p, newBlob) {
     function rmFile(url) { var pp = pubPath(url); return pp ? AUTH.api("/storage/v1/object/media/" + pp, { method: "DELETE" }).catch(function () {}) : Promise.resolve(); }
     if (!p.published) {
@@ -203,7 +223,7 @@
   // ======================= النموذج =======================
   function viewForm(p) {
     var isNew = !p; clear($app);
-    p = p ? JSON.parse(JSON.stringify(p)) : { id: uid(), name: "", owner: "", company: "", phone: "", city: "", district: "", location: "", lat: null, lng: null, image: "", price: 0, installments: [], expenses: [], notes: "", status: "new", progress: 0, stage: "", drive_url: "", client_code: "", published: false, work_id: "", pub_title: "", pub_cat: "" };
+    p = p ? JSON.parse(JSON.stringify(p)) : { id: uid(), name: "", owner: "", company: "", phone: "", city: "", district: "", location: "", lat: null, lng: null, image: "", price: 0, installments: [], expenses: [], notes: "", status: "new", progress: 0, stage: "", drive_url: "", client_code: "", published: true, work_id: "", pub_title: "", pub_cat: "" };
     var newFile = null, rows = (p.installments || []).map(function (i) { return { title: i.title, amount: i.amount, due: i.due || "", paid: !!i.paid, paidAt: i.paidAt || "" }; });
     $app.appendChild(h("div", { class: "tb" }, h("button", { class: "ib", type: "button", text: "›", onclick: function () { history.back(); } }), h("h1", { text: isNew ? "مشروع جديد" : "تعديل المشروع" }), gateBtn()));
     var backTop = navRow("→ رجوع لمشاريعي");
@@ -270,6 +290,12 @@
     pubFields.hidden = !p.published;
     pubOn.addEventListener("change", function () { p.published = pubOn.checked; pubFields.hidden = !pubOn.checked; });
     pubBox.appendChild(h("label", { class: "rad" }, pubOn, h("span", { text: "إظهار هذا المشروع في أعمال الموقع (الشريط المتحرك)" }))); pubBox.appendChild(pubFields); $app.appendChild(pubBox);
+    // ---- ظهور اسم العميل في قسم «عملاؤنا» ----
+    var clBox = h("div", { class: "cd box2" }), clOn = h("input", { type: "checkbox", checked: isNew }), clName = h("input", { value: p.company || p.owner || "", placeholder: "الاسم الذي يظهر للزوار (شركة أو اسم)", maxlength: 60 });
+    var clFields = h("div", {}, h("label", { class: "lbl" }, "الاسم الظاهر في «عملاؤنا»", clName), h("div", { class: "mut", text: "يظهر الاسم فقط، بدون هاتف أو سعر أو أي بيانات أخرى." }));
+    clFields.hidden = !isNew; clOn.addEventListener("change", function () { clFields.hidden = !clOn.checked; });
+    clBox.appendChild(h("label", { class: "rad" }, clOn, h("span", { text: "إظهار اسم العميل في قسم «عملاؤنا» بالموقع" }))); clBox.appendChild(clFields); $app.appendChild(clBox);
+    if (!isNew) readSite().then(function (d) { var k = clientKey(p), c = d && Array.isArray(d.clients) ? d.clients.filter(function (x) { return x && x.pid === k; })[0] : null; if (c) { clOn.checked = true; clFields.hidden = false; clName.value = c.name; } }).catch(function () {});
     CATS().then(function (cs) { cs.forEach(function (c) { pc.appendChild(h("option", { value: c, text: c, selected: c === p.pub_cat })); }); if (!p.pub_cat && cs.length) p.pub_cat = cs[0]; });
     // ---- بوابة العميل: نسبة الإنجاز والمرحلة ورابط درايف وكود الدخول ----
     $app.appendChild(h("div", { class: "sec2", text: "بوابة العميل" }));
@@ -290,15 +316,15 @@
       if (p.phone && !/^[\d+\s-]{7,20}$/.test(p.phone)) { msg.className = "saved bad"; msg.textContent = "رقم العميل غير صحيح."; return; }
       if (p.drive_url && !/^https:\/\/(drive|docs)\.google\.com\//i.test(p.drive_url)) { msg.className = "saved bad"; msg.textContent = "رابط درايف يجب أن يبدأ بـ https://drive.google.com/"; return; }
       if (p.location && !httpsUrl(p.location)) { msg.className = "saved bad"; msg.textContent = "رابط الموقع يجب أن يبدأ بـ https://"; return; }
-      if (p.published && !p.image && !newFile) { msg.className = "saved bad"; msg.textContent = "أضف صورة للمشروع قبل نشره في الموقع."; return; }
+      var noImg = p.published && !p.image && !newFile; if (noImg) p.published = false;
       if (p.published && !p.pub_cat) { msg.className = "saved bad"; msg.textContent = "اختر قسم المشروع في الموقع."; return; }
       save.disabled = true; msg.className = "saved"; msg.textContent = "جارٍ الحفظ...";
       var pubBlob = null;
       var up = newFile ? shrink(newFile, 1200).then(function (b) { pubBlob = b; var path = "p/" + p.id + "-" + Date.now() + ".jpg"; return AUTH.upload(path, b).then(function () { var old = p.image; p.image = path; return old; }); }) : Promise.resolve(null);
       up.then(function (old) {
         var req = isNew ? AUTH.api("/rest/v1/projects", { method: "POST", json: Object.assign({ id: p.id }, pickFields(p)), prefer: "return=minimal" }) : saveProject(p);
-        return req.then(function () { if (old) AUTH.removeFile(old); }).then(function () { return syncPublic(p, pubBlob); });
-      }).then(loadAll).then(function () { location.hash = "#p/" + p.id; }).catch(function (e) { save.disabled = false; msg.className = "saved bad"; msg.textContent = /\(400\)/.test(e.message) ? "تعذر الحفظ. شغّل ملفي supabase-live.sql و supabase-publish.sql في Supabase أولاً." : e.message; });
+        return req.then(function () { if (old) AUTH.removeFile(old); }).then(function () { return syncPublic(p, pubBlob); }).then(function () { return syncClient(p, clOn.checked, clName.value.trim() || p.company || p.owner).catch(function (e) { toast("تعذر تحديث «عملاؤنا»: " + e.message); }); });
+      }).then(function () { if (noImg) toast("اتحفظ. النشر في الأعمال محتاج صورة للمشروع."); }).then(loadAll).then(function () { location.hash = "#p/" + p.id; }).catch(function (e) { save.disabled = false; msg.className = "saved bad"; msg.textContent = /\(400\)/.test(e.message) ? "تعذر الحفظ. شغّل ملفي supabase-live.sql و supabase-publish.sql في Supabase أولاً." : e.message; });
     } });
     $app.appendChild(msg); $app.appendChild(save);
     $app.appendChild(h("button", { class: "btn ghost block", type: "button", text: "→ رجوع لمشاريعي", onclick: function () { location.hash = ""; } }));

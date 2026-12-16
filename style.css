@@ -358,3 +358,13 @@ nav a.on::after{content:"";position:absolute;inset:auto 0 -6px 0;height:2px;bord
 .foot-note{color:var(--mut);font-size:12px;margin:8px 0 0}
 .clk{color:var(--ac2);margin-inline-start:14px;text-decoration:underline}
 .chat header b{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.live-tog{white-space:nowrap;flex-shrink:0;margin-inline-start:0}
+
+/* عملاؤنا */
+.cl[hidden]{display:none}
+.cl-vp{overflow:hidden;direction:ltr;-webkit-mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
+.cl-track{display:flex;width:max-content;gap:14px;animation:clmv 30s linear infinite;direction:rtl}
+.cl-track.st{width:auto;justify-content:center;flex-wrap:wrap;animation:none}
+.cl-i{flex:0 0 auto;padding:14px 26px;border:1px solid var(--line);border-radius:14px;background:rgba(22,20,18,.7);color:var(--tx);font-weight:700;font-size:calc(17px*var(--fs,1));white-space:nowrap}
+.cl-i:hover{border-color:var(--ac);color:var(--ac2)}
+@keyframes clmv{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media(prefers-reduced-motion:reduce){.cl-track{animation:none;flex-wrap:wrap;width:auto;justify-content:center}}
