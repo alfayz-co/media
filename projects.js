@@ -214,6 +214,28 @@
     var search = h("input", { type: "search", placeholder: "بحث بالاسم أو الشركة أو الحي", value: S.q });
     search.addEventListener("input", function () { S.q = search.value; drawCards(); });
     $app.appendChild(search);
+    var SITE = { clients: null };
+    readSite().then(function (d) { SITE.clients = d && Array.isArray(d.clients) ? d.clients : []; drawCards(); }).catch(function () { SITE.clients = []; });
+    // مفتاح سريع: إظهار المشروع في الأعمال واسم العميل في «عملاؤنا» من القائمة مباشرة
+    function webToggle(p) {
+      var inCl = (SITE.clients || []).some(function (c) { return c && c.pid === clientKey(p); }), on = !!p.published || inCl;
+      var cb = h("input", { type: "checkbox", checked: on }), lb = h("label", { class: "rad web", title: "يظهر في الشريط والأعمال وعملاؤنا" }, cb, h("span", { text: "🌐 يظهر في الموقع" }));
+      lb.addEventListener("click", function (e) { e.stopPropagation(); });
+      cb.addEventListener("change", function () {
+        var want = cb.checked; cb.disabled = true;
+        var prev = { published: p.published, pub_cat: p.pub_cat };
+        var step;
+        if (want) {
+          if (!p.image) { cb.checked = false; cb.disabled = false; toast("أضف صورة للمشروع أولاً عشان يظهر في الأعمال."); return; }
+          step = (p.pub_cat ? Promise.resolve([p.pub_cat]) : CATS()).then(function (cs) { p.pub_cat = p.pub_cat || cs[0] || ""; if (!p.pub_cat) throw new Error("لا توجد أقسام خدمات"); p.published = true; return syncPublic(p, null); });
+        } else { p.published = false; step = syncPublic(p, null); }
+        step.then(function () { return saveProject(p, ["published", "pub_cat", "pub_title", "work_id"]); })
+          .then(function () { return syncClient(p, want, p.company || p.owner); })
+          .then(function () { var k = clientKey(p); SITE.clients = (SITE.clients || []).filter(function (c) { return c && c.pid !== k; }); if (want && (p.company || p.owner)) SITE.clients.push({ pid: k, name: p.company || p.owner }); cb.disabled = false; toast(want ? "ظهر في الموقع ✓" : "اتشال من الموقع"); })
+          .catch(function (e) { p.published = prev.published; p.pub_cat = prev.pub_cat; cb.checked = !want; cb.disabled = false; toast(/\(400\)/.test(e.message) ? "شغّل supabase-publish.sql في Supabase أولاً." : e.message); });
+      });
+      return lb;
+    }
     var list = h("div", { class: "list" }); list.style.marginTop = "12px"; $app.appendChild(list);
     function drawCards() {
       clear(list); var q = S.q.trim().toLowerCase();
@@ -227,7 +249,7 @@
             h("div", { class: "mut", text: [p.owner, p.company].filter(Boolean).join(" · ") }),
             h("div", { class: "mut", text: "📍 " + [p.city, p.district].filter(Boolean).join("، ") }),
             h("div", { class: "prog" }, bar),
-            h("div", { class: "r1 mut" }, h("span", { text: money(paid) }), h("span", { text: "من " + money(price) }))));
+            h("div", { class: "r1 mut" }, h("span", { text: money(paid) }), h("span", { text: "من " + money(price) })), webToggle(p)));
         c.style.animationDelay = Math.min(i, 8) * 0.05 + "s"; list.appendChild(c); imgInto(ph, p.image);
       });
     }

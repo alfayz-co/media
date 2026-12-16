@@ -104,3 +104,7 @@
 .lt .bank.bk{display:flex;align-items:center;justify-content:space-between;gap:16px;page-break-inside:avoid}
 .lt .bk-rows{display:grid;gap:3px;line-height:1.8}.lt .bk-rows .num{font-weight:700;letter-spacing:.03em}
 .lt .bk-qr{text-align:center;font-size:11px;max-width:130px}.lt .bk-qr img{display:block;margin:0 auto 4px;width:110px;height:110px}
+
+.pc .web{display:flex;align-items:center;gap:8px;margin:10px 0 0;padding:10px 0 0;border:0;border-top:1px solid var(--line,#2a2622);border-radius:0;background:none;font-size:calc(14px*var(--fs,1));color:var(--mut,#a99);cursor:pointer}
+.pc .web input{width:20px;height:20px;accent-color:#d98e45}
+.toast{pointer-events:none}
