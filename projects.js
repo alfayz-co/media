@@ -536,12 +536,13 @@
         function dl(f) { var u = URL.createObjectURL(f), a = document.createElement("a"); a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 4000); }
         var sendBtn = h("button", { class: "btn block", type: "button", text: "📤 إرسال PDF للعميل" });
         sendBtn.addEventListener("click", function () { mk(sendBtn, "", function (f) {
+          var ns = nativeShare(f, "مطالبة مالية"); if (ns) return ns;
           if (navigator.canShare && navigator.canShare({ files: [f] })) return navigator.share({ files: [f], title: "مطالبة مالية" });
           dl(f); toast("تم تنزيل الملف. أرسله للعميل من واتساب أو من التنزيلات.");
           if (p.phone) setTimeout(function () { window.open("https://wa.me/" + waPhone(p.phone), "_blank", "noopener"); }, 700);
         }); });
         var dlBtn = h("button", { class: "btn ghost block", type: "button", text: "⬇ تنزيل PDF" });
-        dlBtn.addEventListener("click", function () { mk(dlBtn, "", function (f) { dl(f); toast("تم تنزيل الملف"); }); });
+        dlBtn.addEventListener("click", function () { mk(dlBtn, "", function (f) { var ns = nativeShare(f, "حفظ الملف"); if (ns) return ns; dl(f); toast("تم تنزيل الملف"); }); });
         add(area, sendBtn); add(area, dlBtn);
         add(area, h("button", { class: "btn ghost block", type: "button", text: "🖨 طباعة (للكمبيوتر)", onclick: function () { buildLetter(gsel(), due.value); setTimeout(function () { window.print(); }, 150); } }));
         add(area, h("div", { class: "mut", text: "زر الإرسال يفتح قائمة المشاركة (واتساب وغيره) بملف PDF جاهز. لو جهازك لا يدعم المشاركة ينزّل الملف ويفتح محادثة العميل." }));
@@ -553,6 +554,7 @@
       var shareBtn = bk.qr ? h("button", { type: "button", text: "إرسال صورة الباركود", onclick: function () {
         fetch(bk.qr).then(function (r) { return r.blob(); }).then(function (bl) {
           var f = new File([bl], "alfayz-bank-qr.png", { type: "image/png" });
+          var ns = nativeShare(f, "بيانات الحساب"); if (ns) return ns;
           if (navigator.canShare && navigator.canShare({ files: [f] })) return navigator.share({ files: [f], title: "بيانات الحساب" });
           var a = document.createElement("a"); a.href = bk.qr; a.download = "alfayz-bank-qr.png"; document.body.appendChild(a); a.click(); a.remove(); toast("تم تنزيل الصورة، أرسلها للعميل");
         }).catch(function () {});
@@ -574,6 +576,14 @@
     var box = h("div", { class: "bank bk" }, rows);
     if (b.qr && /^data:image\/png;base64,/.test(b.qr)) box.appendChild(h("div", { class: "bk-qr" }, h("img", { src: b.qr, alt: "باركود الحساب", width: 110, height: 110 }), h("div", { text: "امسح الباركود من تطبيق بنكك لإضافة المستفيد" })));
     return box;
+  }
+  // داخل تطبيق أندرويد (Capacitor) مشاركة الملفات الأصلية: نكتب الملف مؤقتًا ثم نفتح قائمة المشاركة
+  function nativeShare(file, title) {
+    var C = window.Capacitor, P = C && C.Plugins;
+    if (!(C && C.isNativePlatform && C.isNativePlatform() && P && P.Filesystem && P.Share)) return null;
+    return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(String(r.result).split(",")[1]); }; r.onerror = rej; r.readAsDataURL(file); })
+      .then(function (b64) { return P.Filesystem.writeFile({ path: file.name.replace(/[^\w.\u0600-\u06FF -]/g, "_"), data: b64, directory: "CACHE" }); })
+      .then(function (w) { return P.Share.share({ title: title, url: w.uri, dialogTitle: title }); });
   }
   // ---- توليد ملف PDF حقيقي (الخطاب يُرسم كصورة عالية الدقة داخل صفحات A4) ----
   function makePdf(pages) {

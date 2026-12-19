@@ -1,0 +1,98 @@
+# بناء تطبيق أندرويد للفايز (يفتح البوابة alfayz-co.github.io/media/gate.html) — مجاني على GitHub
+# أي تحديث للموقع بيوصل للتطبيق لوحده، فمش محتاج تبني التطبيق تاني إلا لو غيّرت الأيقونة أو الاسم.
+# التشغيل: تبويب Actions ← Android APK ← Run workflow. الملف يظهر في Releases.
+name: Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/android.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Create Capacitor project
+        run: |
+          mkdir app && cd app
+          npm init -y >/dev/null
+          npm i @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/filesystem@7 @capacitor/share@7
+          mkdir www
+          echo '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=https://alfayz-co.github.io/media/gate.html">' > www/index.html
+          cat > capacitor.config.json <<'JSON'
+          {
+            "appId": "com.alfayz.app",
+            "appName": "الفايز",
+            "webDir": "www",
+            "server": { "url": "https://alfayz-co.github.io/media/gate.html", "androidScheme": "https", "allowNavigation": ["alfayz-co.github.io", "*.supabase.co"] },
+            "android": { "backgroundColor": "#0d0c0b", "adjustMarginsForEdgeToEdge": "auto" }
+          }
+          JSON
+          npx cap add android
+          npx cap sync android
+
+      - name: Permissions, version and icon
+        run: |
+          cd app/android
+          python3 - <<'PY'
+          import re
+          p = 'app/src/main/AndroidManifest.xml'
+          s = open(p, encoding='utf-8').read()
+          perms = ['INTERNET', 'CAMERA', 'ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION', 'VIBRATE']
+          add = ''.join('    <uses-permission android:name="android.permission.%s" />\n' % x for x in perms if ('permission.' + x + '"') not in s)
+          s = s.replace('</manifest>', add + '    <uses-feature android:name="android.hardware.camera" android:required="false" />\n</manifest>')
+          open(p, 'w', encoding='utf-8').write(s)
+          g = 'app/build.gradle'
+          b = open(g, encoding='utf-8').read()
+          b = re.sub(r'versionCode \d+', 'versionCode ${{ github.run_number }}', b)
+          b = re.sub(r'versionName "[^"]*"', 'versionName "1.${{ github.run_number }}"', b)
+          open(g, 'w', encoding='utf-8').write(b)
+          PY
+          rm -rf app/src/main/res/mipmap-anydpi-v26
+          python3 -c "import PIL" 2>/dev/null || pip3 install --quiet --break-system-packages pillow
+          python3 - <<'PY'
+          from PIL import Image
+          src = Image.open('../../icons/icon-512.png').convert('RGBA')
+          for n, px in [('mdpi', 48), ('hdpi', 72), ('xhdpi', 96), ('xxhdpi', 144), ('xxxhdpi', 192)]:
+              im = src.resize((px, px), Image.LANCZOS)
+              for f in ('ic_launcher', 'ic_launcher_round', 'ic_launcher_foreground'):
+                  im.save('app/src/main/res/mipmap-%s/%s.png' % (n, f))
+          PY
+
+      - name: Build APK
+        run: |
+          cd app/android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../../alfayz-app.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alfayz-app-apk
+          path: alfayz-app.apk
+
+      - name: Publish to Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-${{ github.run_number }}
+          name: Android ${{ github.run_number }}
+          make_latest: true
+          files: alfayz-app.apk
+          body: |
+            تطبيق الفايز للأندرويد.
+            رابط التحميل الثابت: https://github.com/${{ github.repository }}/releases/latest/download/alfayz-app.apk
