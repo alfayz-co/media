@@ -108,3 +108,16 @@
 .pc .web{display:flex;align-items:center;gap:8px;margin:10px 0 0;padding:10px 0 0;border:0;border-top:1px solid var(--line,#2a2622);border-radius:0;background:none;font-size:calc(14px*var(--fs,1));color:var(--mut,#a99);cursor:pointer}
 .pc .web input{width:20px;height:20px;accent-color:#d98e45}
 .toast{pointer-events:none}
+
+/* نفس تنسيق الخطاب لكن على الشاشة لتوليد ملف PDF (خارج الصفحة) */
+#pdfBox{position:fixed;left:-10000px;top:0;width:794px;box-sizing:border-box;padding:0 48px;background:#fff;color:#111;font-family:'Cairo',Tahoma,sans-serif;direction:rtl;line-height:1.9}
+#pdfBox .lt .bar2{height:6px;background:linear-gradient(90deg,#7a4a22,#d98e45,#f0c27a);margin-bottom:14px}
+#pdfBox .lt h1{text-align:center;color:#6b3f1b;font-size:24px;margin:8px 0 2px}
+#pdfBox .lt .m{border-radius:0;display:flex;justify-content:space-between;color:#555;font-size:13px;border-bottom:2px solid #d98e45;padding-bottom:8px;margin-bottom:10px}
+#pdfBox .lt table{width:100%;border-collapse:collapse;margin:12px 0;font-size:14px}.lt th{background:#f4e9dc;color:#6b3f1b;text-align:right}.lt th,.lt td{border:1px solid #d9c9b2;padding:7px 9px}.lt tr.due td{background:#fff6e8;font-weight:700}
+#pdfBox .lt .box{border:1.5px solid #d98e45;border-radius:10px;padding:10px 16px;background:#fffaf2;display:flex;justify-content:space-between;align-items:center;margin:12px 0}.lt .box b{font-size:26px;color:#6b3f1b}
+#pdfBox .lt .bank{background:#f7f4f0;border-radius:8px;padding:8px 14px;font-size:14px}
+#pdfBox .lt .sig{margin-top:60px;display:flex;justify-content:space-between}.lt .sig div{border-top:1px solid #888;width:200px;text-align:center;padding-top:5px}
+#pdfBox .lt p{margin:6px 0;text-align:justify;white-space:pre-line}
+#pdfBox .lt tr.ptr td{background:#eee;font-weight:700;text-align:right}
+#pdfBox .lt img{display:block}

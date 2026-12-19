@@ -526,8 +526,25 @@
           h("button", { type: "button", text: "نسخ", onclick: function () { (navigator.clipboard ? navigator.clipboard.writeText(text()) : Promise.reject()).then(function () { toast("تم النسخ"); }).catch(function () { toast("تعذر النسخ"); }); } })));
       } else {
         var a = editor("letterIntro", DEF_INTRO, "مقدمة الخطاب"), b = editor("letterOutro", DEF_OUTRO, "خاتمة الخطاب"); add(area, a.node); add(area, b.node);
-        add(area, h("button", { class: "btn block", type: "button", text: "🖨 طباعة / حفظ PDF", onclick: function () { buildLetter(gsel(), due.value); setTimeout(function () { window.print(); }, 150); } }));
-        add(area, h("div", { class: "mut", text: "من نافذة الطباعة اختر \"حفظ كملف PDF\" ثم أرسله للعميل." }));
+        var fname = "مطالبة - " + (p.owner || p.name).replace(/[\\/:*?"<>|]/g, "") + ".pdf";
+        function mk(btn, label, after) {
+          btn.disabled = true; var t0 = btn.textContent; btn.textContent = "جارٍ تجهيز الـ PDF...";
+          letterPdf(gsel(), due.value).then(function (bl) { return after(new File([bl], fname, { type: "application/pdf" })); })
+            .catch(function (e) { if (e && e.name === "AbortError") return; toast(e && e.message ? e.message : "تعذر إنشاء الـ PDF"); })
+            .then(function () { btn.disabled = false; btn.textContent = t0; });
+        }
+        function dl(f) { var u = URL.createObjectURL(f), a = document.createElement("a"); a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 4000); }
+        var sendBtn = h("button", { class: "btn block", type: "button", text: "📤 إرسال PDF للعميل" });
+        sendBtn.addEventListener("click", function () { mk(sendBtn, "", function (f) {
+          if (navigator.canShare && navigator.canShare({ files: [f] })) return navigator.share({ files: [f], title: "مطالبة مالية" });
+          dl(f); toast("تم تنزيل الملف. أرسله للعميل من واتساب أو من التنزيلات.");
+          if (p.phone) setTimeout(function () { window.open("https://wa.me/" + waPhone(p.phone), "_blank", "noopener"); }, 700);
+        }); });
+        var dlBtn = h("button", { class: "btn ghost block", type: "button", text: "⬇ تنزيل PDF" });
+        dlBtn.addEventListener("click", function () { mk(dlBtn, "", function (f) { dl(f); toast("تم تنزيل الملف"); }); });
+        add(area, sendBtn); add(area, dlBtn);
+        add(area, h("button", { class: "btn ghost block", type: "button", text: "🖨 طباعة (للكمبيوتر)", onclick: function () { buildLetter(gsel(), due.value); setTimeout(function () { window.print(); }, 150); } }));
+        add(area, h("div", { class: "mut", text: "زر الإرسال يفتح قائمة المشاركة (واتساب وغيره) بملف PDF جاهز. لو جهازك لا يدعم المشاركة ينزّل الملف ويفتح محادثة العميل." }));
       }
     }
     var bk = S.settings.bank || {}, bankCard = null;
@@ -558,7 +575,46 @@
     if (b.qr && /^data:image\/png;base64,/.test(b.qr)) box.appendChild(h("div", { class: "bk-qr" }, h("img", { src: b.qr, alt: "باركود الحساب", width: 110, height: 110 }), h("div", { text: "امسح الباركود من تطبيق بنكك لإضافة المستفيد" })));
     return box;
   }
-  function buildLetter(gs, due) {
+  // ---- توليد ملف PDF حقيقي (الخطاب يُرسم كصورة عالية الدقة داخل صفحات A4) ----
+  function makePdf(pages) {
+    var enc = new TextEncoder(), chunks = [], off = 0, xref = [];
+    function put(x) { var b = typeof x === "string" ? enc.encode(x) : x; chunks.push(b); off += b.length; }
+    function obj(n, body, stream) { xref[n] = off; put(n + " 0 obj\n" + body); if (stream) { put("\nstream\n"); put(stream); put("\nendstream"); } put("\nendobj\n"); }
+    var n = pages.length, kids = []; for (var i = 0; i < n; i++) kids.push((3 + i * 3) + " 0 R");
+    put("%PDF-1.4\n"); obj(1, "<< /Type /Catalog /Pages 2 0 R >>"); obj(2, "<< /Type /Pages /Kids [" + kids.join(" ") + "] /Count " + n + " >>");
+    pages.forEach(function (pg, i) {
+      var base = 3 + i * 3, content = "q 595.28 0 0 841.89 0 0 cm /Im0 Do Q";
+      obj(base, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 " + (base + 2) + " 0 R >> >> /Contents " + (base + 1) + " 0 R >>");
+      obj(base + 1, "<< /Length " + content.length + " >>", content);
+      obj(base + 2, "<< /Type /XObject /Subtype /Image /Width " + pg.w + " /Height " + pg.h + " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + pg.data.length + " >>", pg.data);
+    });
+    var xs = off, total = 3 + n * 3; put("xref\n0 " + total + "\n0000000000 65535 f \n");
+    for (var k = 1; k < total; k++) put(("0000000000" + xref[k]).slice(-10) + " 00000 n \n");
+    put("trailer\n<< /Size " + total + " /Root 1 0 R >>\nstartxref\n" + xs + "\n%%EOF");
+    return new Blob(chunks, { type: "application/pdf" });
+  }
+  function letterPdf(gs, due) {
+    var box = document.getElementById("pdfBox");
+    if (typeof html2canvas !== "function") return Promise.reject(new Error("مكتبة PDF لم تُحمّل. حدّث الصفحة."));
+    buildLetter(gs, due, box);
+    var fp = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
+    return fp.then(function () { return new Promise(function (r) { setTimeout(r, 150); }); }).then(function () {
+      return html2canvas(box, { scale: 2, backgroundColor: "#ffffff", logging: false, windowWidth: 794, onclone: function (d) { var e = d.getElementById("pdfBox"); if (e) { e.style.left = "0"; e.style.position = "absolute"; } } });
+    }).then(function (cv) {
+      var W = 794 * 2, H = 1123 * 2, M = 48 * 2, usable = H - 2 * M, pages = [], y = 0;
+      var jobs = [];
+      do { jobs.push(y); y += usable; } while (y < cv.height - 4);
+      return jobs.reduce(function (pr, y0) {
+        return pr.then(function () {
+          var pc = document.createElement("canvas"); pc.width = W; pc.height = H; var x = pc.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, W, H);
+          var sh = Math.min(usable, cv.height - y0); x.drawImage(cv, 0, y0, cv.width, sh, 0, M, W, sh);
+          return new Promise(function (res) { pc.toBlob(res, "image/jpeg", 0.92); }).then(function (b) { return b.arrayBuffer(); }).then(function (ab) { pages.push({ data: new Uint8Array(ab), w: W, h: H }); });
+        });
+      }, Promise.resolve()).then(function () { clear(box); return makePdf(pages); });
+    });
+  }
+  function buildLetter(gs, due, target) {
+    var $out = target || $print;
     var v = vars(gs, due), multi = gs.length > 1, p = gs[0].p, price = v._price, paid = v._paid;
     var d = new Date(), ref = d.getFullYear() + "-" + p.id.slice(0, 4).toUpperCase() + "-" + gs.map(function (g) { return g.idxs.map(function (i) { return i + 1; }).join(""); }).join("_");
     var t = h("table"), thead = h("tr"); ["الدفعة", "الاستحقاق", "التاريخ", "المبلغ (ر.س)", "الحالة"].forEach(function (x) { thead.appendChild(h("th", { text: x })); }); t.appendChild(thead);
@@ -568,8 +624,8 @@
     });
     var recip = [p.owner && ("السيد / " + p.owner + " المحترم"), p.company, [p.city, p.district].filter(Boolean).join("، "), p.phone && ("جوال: " + p.phone)].filter(Boolean);
     var bank = S.settings.bank || {}, signer = (S.settings.signer || "").trim();
-    clear($print);
-    $print.appendChild(h("div", { class: "lt" }, h("div", { class: "bar2" }), h("h1", { text: "خطاب مطالبة مالية" }),
+    clear($out);
+    $out.appendChild(h("div", { class: "lt" }, h("div", { class: "bar2" }), h("h1", { text: "خطاب مطالبة مالية" }),
       h("div", { class: "m" }, h("span", { text: "التاريخ: " + fdate(today()) }), h("span", { text: "الرقم المرجعي: " + ref })),
       h("p", {}, recip.join("\n")), h("p", { text: fill(tpl("letterIntro", DEF_INTRO), v) }), t,
       h("div", { class: "box" }, h("div", {}, h("div", { text: "المبلغ المطلوب سداده" }), h("b", { text: money(v._amt) }), h("div", { text: "فقط " + words(v._amt) + " ريال سعودي لا غير" })), h("div", {}, h("div", { text: "إجمالي " + (multi ? "المشاريع" : "المشروع") + ": " + money(price) }), h("div", { text: "المدفوع: " + money(paid) }), h("div", { text: "المتبقي: " + money(Math.max(0, price - paid)) }))),
