@@ -121,3 +121,23 @@
 #pdfBox .lt p{margin:6px 0;text-align:justify;white-space:pre-line}
 #pdfBox .lt tr.ptr td{background:#eee;font-weight:700;text-align:right}
 #pdfBox .lt img{display:block}
+
+/* ===== تصميم الخطاب المحسّن (PDF والطباعة) ===== */
+#pdfBox .lt,#printArea .lt{-webkit-print-color-adjust:exact;print-color-adjust:exact;color:#1c1712}
+#pdfBox .lt .bar2,#printArea .lt .bar2{height:10px;border-radius:0 0 8px 8px;background:linear-gradient(90deg,#5e3515,#c9782f,#f0c27a);margin:0 0 18px}
+#pdfBox .lt h1,#printArea .lt h1{text-align:center;color:#5e3515;font-size:30px;font-weight:800;margin:6px 0 14px}
+#pdfBox .lt .m,#printArea .lt .m{border:0;padding:0;margin:0 0 18px;gap:12px;font-size:13px}
+#pdfBox .lt .m span,#printArea .lt .m span{flex:1;text-align:center;background:#f6efe5;border:1px solid #e6d5bd;border-radius:8px;padding:5px 10px;color:#4a3a2a;font-weight:600}
+#pdfBox .lt .rc,#printArea .lt .rc{background:#fbf7f1;border-right:5px solid #c9782f;border-radius:6px;padding:10px 16px;margin:0 0 14px;line-height:1.8}
+#pdfBox .lt .rc .rn,#printArea .lt .rc .rn{font-size:19px;font-weight:800;color:#3a2410}
+#pdfBox .lt .rc .rs,#printArea .lt .rc .rs{font-size:14px;color:#5b4a38}
+#pdfBox .lt p,#printArea .lt p{font-size:15px;line-height:2;margin:8px 0}
+#pdfBox .lt table,#printArea .lt table{border-collapse:separate;border-spacing:0;border:1px solid #e2cfb3;border-radius:10px;overflow:hidden;margin:16px 0;font-size:14px}
+#pdfBox .lt th,#printArea .lt th{background:#5e3515;color:#fff;border:0;padding:9px 10px;font-weight:700;text-align:right}
+#pdfBox .lt td,#printArea .lt td{border:0;border-top:1px solid #eadcc6;padding:9px 10px;background:#fff}
+#pdfBox .lt tr:nth-child(even) td,#printArea .lt tr:nth-child(even) td{background:#fcf8f2}
+#pdfBox .lt tr.due td,#printArea .lt tr.due td{background:#fff0d9;font-weight:800;color:#3a2410}
+#pdfBox .lt tr.ptr td,#printArea .lt tr.ptr td{background:#efe3d2;color:#5e3515;font-weight:800;text-align:right}
+#pdfBox .lt .box,#printArea .lt .box{border:2px solid #c9782f;border-radius:12px;background:linear-gradient(135deg,#fff8ec,#fdeccd);padding:14px 20px;margin:16px 0}
+#pdfBox .lt .box b,#printArea .lt .box b{font-size:32px;color:#5e3515;display:block;margin:2px 0}
+#pdfBox .lt .bank,#printArea .lt .bank{background:#f6efe5;border:1px solid #e2cfb3;border-radius:12px;padding:12px 16px;margin:14px 0}

@@ -601,13 +601,22 @@
     return fp.then(function () { return new Promise(function (r) { setTimeout(r, 150); }); }).then(function () {
       return html2canvas(box, { scale: 2, backgroundColor: "#ffffff", logging: false, windowWidth: 794, onclone: function (d) { var e = d.getElementById("pdfBox"); if (e) { e.style.left = "0"; e.style.position = "absolute"; } } });
     }).then(function (cv) {
-      var W = 794 * 2, H = 1123 * 2, M = 48 * 2, usable = H - 2 * M, pages = [], y = 0;
-      var jobs = [];
-      do { jobs.push(y); y += usable; } while (y < cv.height - 4);
-      return jobs.reduce(function (pr, y0) {
+      var W = 794 * 2, H = 1123 * 2, M = 48 * 2, usable = H - 2 * M, pages = [], y = 0, jobs = [];
+      // نقاط القطع المسموحة: نهايات العناصر وصفوف الجدول، حتى لا يُقطع صندوق أو صف بين صفحتين
+      var top0 = box.getBoundingClientRect().top, cuts = [];
+      box.querySelectorAll(".lt > *, .lt tr").forEach(function (e) { cuts.push(Math.round((e.getBoundingClientRect().bottom - top0) * 2)); });
+      cuts.sort(function (a, b) { return a - b; });
+      while (y < cv.height - 4) {
+        var lim = y + usable, best = 0;
+        if (lim >= cv.height) { jobs.push([y, cv.height - y]); break; }
+        cuts.forEach(function (b) { if (b > y + usable * 0.45 && b <= lim && b > best) best = b; });
+        var end = best || lim; jobs.push([y, end - y]); y = end;
+      }
+      return jobs.reduce(function (pr, jb) {
+        var y0 = jb[0];
         return pr.then(function () {
           var pc = document.createElement("canvas"); pc.width = W; pc.height = H; var x = pc.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, W, H);
-          var sh = Math.min(usable, cv.height - y0); x.drawImage(cv, 0, y0, cv.width, sh, 0, M, W, sh);
+          var sh = jb[1]; x.drawImage(cv, 0, y0, cv.width, sh, 0, M, W, sh);
           return new Promise(function (res) { pc.toBlob(res, "image/jpeg", 0.92); }).then(function (b) { return b.arrayBuffer(); }).then(function (ab) { pages.push({ data: new Uint8Array(ab), w: W, h: H }); });
         });
       }, Promise.resolve()).then(function () { clear(box); return makePdf(pages); });
@@ -622,16 +631,18 @@
       if (multi) { var hr = h("tr", { class: "ptr" }), th = h("td", { text: "مشروع: " + g.p.name }); th.setAttribute("colspan", "5"); hr.appendChild(th); t.appendChild(hr); }
       g.p.installments.forEach(function (i, k) { var on = g.idxs.indexOf(k) >= 0, tr = h("tr", { class: on ? "due" : "" }); [ORD[k] || k + 1, i.title, i.due ? fdate(i.due) : "—", Number(i.amount).toLocaleString("en-US"), i.paid ? "مدفوعة" : on ? "مطلوبة" : "قادمة"].forEach(function (x) { tr.appendChild(h("td", { text: x })); }); t.appendChild(tr); });
     });
-    var recip = [p.owner && ("السيد / " + p.owner + " المحترم"), p.company, [p.city, p.district].filter(Boolean).join("، "), p.phone && ("جوال: " + p.phone)].filter(Boolean);
-    var bank = S.settings.bank || {}, signer = (S.settings.signer || "").trim();
+    var recip = [];
+    if (p.company) recip.push({ t: "شركة: " + p.company, c: "rn" });
+    if (p.owner) recip.push({ t: (p.company ? "عناية الأستاذ المكرم / " : "الأستاذ المكرم / ") + p.owner, c: p.company ? "" : "rn" });
+    var loc = [p.city, p.district].filter(Boolean).join("، "); if (loc) recip.push({ t: loc, c: "rs" }); if (p.phone) recip.push({ t: "جوال: " + p.phone, c: "rs" });
+    var bank = S.settings.bank || {};
     clear($out);
     $out.appendChild(h("div", { class: "lt" }, h("div", { class: "bar2" }), h("h1", { text: "خطاب مطالبة مالية" }),
       h("div", { class: "m" }, h("span", { text: "التاريخ: " + fdate(today()) }), h("span", { text: "الرقم المرجعي: " + ref })),
-      h("p", {}, recip.join("\n")), h("p", { text: fill(tpl("letterIntro", DEF_INTRO), v) }), t,
+      h("div", { class: "rc" }, recip.map(function (r) { return h("div", { class: r.c, text: r.t }); })), h("p", { text: fill(tpl("letterIntro", DEF_INTRO), v) }), t,
       h("div", { class: "box" }, h("div", {}, h("div", { text: "المبلغ المطلوب سداده" }), h("b", { text: money(v._amt) }), h("div", { text: "فقط " + words(v._amt) + " ريال سعودي لا غير" })), h("div", {}, h("div", { text: "إجمالي " + (multi ? "المشاريع" : "المشروع") + ": " + money(price) }), h("div", { text: "المدفوع: " + money(paid) }), h("div", { text: "المتبقي: " + money(Math.max(0, price - paid)) }))),
       bankBlock(bank),
-      h("p", { text: fill(tpl("letterOutro", DEF_OUTRO), v) }),
-      h("div", { class: "sig" }, h("div", { text: "الختم" }), h("div", { text: signer || "التوقيع" }))));
+      h("p", { text: fill(tpl("letterOutro", DEF_OUTRO), v) })));
   }
 
   // ======================= الإعدادات =======================
@@ -656,7 +667,7 @@
       f("اسم البنك (اختياري)", function () { return b.bank; }, function (v) { b.bank = v; }), f("اسم المستفيد (صاحب الحساب)", function () { return b.holder; }, function (v) { b.holder = v; }),
       f("رقم الحساب", function () { return b.account; }, function (v) { b.account = v.replace(/[^\d]/g, ""); }, "ltr", 30), ib, chk,
       h("div", { class: "lbl", text: "باركود الحساب (صورة QR من تطبيق البنك)" }), qrBox, file,
-      f("اسم الموقِّع أسفل الخطاب (اختياري)", function () { return S.settings.signer; }, function (v) { S.settings.signer = v; }), saved,
+      saved,
       h("button", { class: "btn ghost block", type: "button", text: "إعادة كل القوالب للصيغة الأصلية", onclick: function () { ["msgTpl", "letterIntro", "letterOutro"].forEach(function (k) { delete S.settings[k]; }); saveSettings().then(function () { toast("تمت الإعادة"); }); } })]);
   }
 
