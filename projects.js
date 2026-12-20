@@ -7,7 +7,7 @@
   var ORD = ["الأولى", "الثانية", "الثالثة", "الرابعة", "الخامسة", "السادسة", "السابعة", "الثامنة", "التاسعة", "العاشرة"];
   var TITLES = ["عند التعاقد", "بعد التصميم", "عند التنفيذ", "عند التسليم"];
   var DEF_TYPES = [{ k: "fuel", ic: "⛽", l: "بنزين" }, { k: "fines", ic: "🚫", l: "مخالفات مرورية" }, { k: "acc", ic: "🔌", l: "إكسسوارات" }, { k: "print", ic: "🖨", l: "طباعة ورقية" }, { k: "other", ic: "📦", l: "أخرى" }];
-  var DEF_MSG = "السلام عليكم ورحمة الله وبركاته 🌿\nأستاذ / {الاسم}، أهلاً بك وشكراً لثقتك.\nنذكّرك بسداد {الدفعة} من مشروع «{المشروع}».\nالمبلغ المطلوب: {المبلغ}\nآخر موعد للسداد: {الموعد}\nالمتبقي بعد السداد: {المتبقي}\n{بيانات التحويل}\nنرجو إرسال إشعار التحويل بعد السداد. شاكرين تعاونكم.";
+  var DEF_MSG = "السلام عليكم ورحمة الله وبركاته 🌿\n{المخاطب}، أهلاً بك وشكراً لثقتك.\nنذكّرك بسداد {الدفعة} من مشروع «{المشروع}».\nالمبلغ المطلوب: {المبلغ}\nآخر موعد للسداد: {الموعد}\nالمتبقي بعد السداد: {المتبقي}\n{بيانات التحويل}\nنرجو إرسال إشعار التحويل بعد السداد. شاكرين تعاونكم.";
   var DEF_INTRO = "السلام عليكم ورحمة الله وبركاته،\nنشكر لكم ثقتكم، ويسعدنا إبلاغكم بسير العمل في مشروع «{المشروع}». وبناءً على جدول الدفعات المتفق عليه، نأمل التكرم بسداد {الدفعة} وفق البيان التالي:";
   var DEF_OUTRO = "نرجو إرسال إشعار التحويل بعد السداد. ونؤكد حرصنا على إنجاز المشروع بأعلى جودة وفي الموعد المحدد.\nوتفضلوا بقبول فائق الاحترام والتقدير،";
 
@@ -184,7 +184,7 @@
   // ---------- نافذة سفلية ----------
   function sheet(title, body) {
     var ov = h("div", { class: "ov" }), sh = h("div", { class: "sheet" });
-    sh.appendChild(h("h2", { text: title })); add(sh, body); ov.appendChild(sh);
+    sh.appendChild(h("button", { class: "x", type: "button", "aria-label": "إغلاق", text: "✕", onclick: function () { close(); } })); sh.appendChild(h("h2", { text: title })); add(sh, body); ov.appendChild(sh);
     ov.addEventListener("click", function (e) { if (e.target === ov) close(); });
     function close() { ov.remove(); }
     document.body.appendChild(ov); return { close: close, el: sh };
@@ -465,7 +465,7 @@
     if (b.iban) l.push("الآيبان: " + ibanClean(b.iban));
     return l.join("\n");
   }
-  function fill(t, v) { return t.replace(/\{([^}]+)\}/g, function (m, k) { return v[k] != null ? v[k] : m; }); }
+  function fill(t, v) { t = String(t).replace(/(?:الأستاذ المكرم|الاستاذ المكرم|أستاذ|استاذ)\s*\/\s*\{الاسم\}/g, "{المخاطب}"); return t.replace(/\{([^}]+)\}/g, function (m, k) { return v[k] != null ? v[k] : m; }); }
   // gs = [{ p: مشروع, idxs: [أرقام الدفعات المطلوبة] }] ويمكن أن تشمل أكثر من مشروع لنفس العميل
   function vars(gs, due) {
     var amt = 0, price = 0, paid = 0, names = [], nm = [];
@@ -474,7 +474,7 @@
       g.idxs.forEach(function (i) { amt += Number(ins[i].amount) || 0; names.push("الدفعة " + (ORD[i] || (i + 1)) + (ins[i].title ? " (" + ins[i].title + ")" : "") + (gs.length > 1 ? " من مشروع " + g.p.name : "")); });
     });
     var p = gs[0].p;
-    return { "الاسم": p.owner || p.company || "العميل", "المشروع": nm.join(" و"), "الدفعة": names.join(" و"), "المبلغ": money(amt), "الموعد": fdate(due), "المتبقي": money(Math.max(0, price - paid - amt)), "الإجمالي": money(price), "بيانات التحويل": bankText(), _amt: amt, _price: price, _paid: paid };
+    return { "المخاطب": p.company ? "السادة / " + p.company : (p.owner ? "الأستاذ المكرم / " + p.owner : "عميلنا العزيز"), "الاسم": p.company || p.owner || "العميل", "المشروع": nm.join(" و"), "الدفعة": names.join(" و"), "المبلغ": money(amt), "الموعد": fdate(due), "المتبقي": money(Math.max(0, price - paid - amt)), "الإجمالي": money(price), "بيانات التحويل": bankText(), _amt: amt, _price: price, _paid: paid };
   }
   // مشاريع أخرى لنفس العميل: نفس رقم الجوال، أو نفس الاسم عند غياب الرقم
   function sameClient(a, b) {
@@ -508,7 +508,7 @@
     }
     var tabs = h("div", { class: "tabs" }), area = h("div"), saved = h("div", { class: "saved" });
     [["msg", "💬 رسالة نصية"], ["pdf", "📄 خطاب PDF"]].forEach(function (t) { tabs.appendChild(h("button", { type: "button", class: mode === t[0] ? "on" : "", text: t[1], onclick: function () { mode = t[0]; Array.prototype.forEach.call(tabs.children, function (b, k) { b.className = (k === (t[0] === "msg" ? 0 : 1)) ? "on" : ""; }); render(); } })); });
-    function varChips(ta) { var w = h("div", { class: "vars" }); ["الاسم", "المشروع", "الدفعة", "المبلغ", "الموعد", "المتبقي", "الإجمالي", "بيانات التحويل"].forEach(function (k) { w.appendChild(h("button", { class: "mini", type: "button", text: "{" + k + "}", onclick: function () { var s = ta.selectionStart, e = ta.selectionEnd; ta.setRangeText("{" + k + "}", s, e, "end"); ta.dispatchEvent(new Event("input")); ta.focus(); } })); }); return w; }
+    function varChips(ta) { var w = h("div", { class: "vars" }); ["المخاطب", "الاسم", "المشروع", "الدفعة", "المبلغ", "الموعد", "المتبقي", "الإجمالي", "بيانات التحويل"].forEach(function (k) { w.appendChild(h("button", { class: "mini", type: "button", text: "{" + k + "}", onclick: function () { var s = ta.selectionStart, e = ta.selectionEnd; ta.setRangeText("{" + k + "}", s, e, "end"); ta.dispatchEvent(new Event("input")); ta.focus(); } })); }); return w; }
     function editor(key, def, label) {
       var ta = h("textarea"); ta.value = tpl(key, def);
       var prev = h("div", { class: "bub" });
@@ -526,23 +526,27 @@
           h("button", { type: "button", text: "نسخ", onclick: function () { (navigator.clipboard ? navigator.clipboard.writeText(text()) : Promise.reject()).then(function () { toast("تم النسخ"); }).catch(function () { toast("تعذر النسخ"); }); } })));
       } else {
         var a = editor("letterIntro", DEF_INTRO, "مقدمة الخطاب"), b = editor("letterOutro", DEF_OUTRO, "خاتمة الخطاب"); add(area, a.node); add(area, b.node);
-        var fname = "مطالبة - " + (p.owner || p.name).replace(/[\\/:*?"<>|]/g, "") + ".pdf";
+        var IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+        var fname = IOS ? "Alfayz-Claim-" + today().replace(/[^\d]/g, "") + ".pdf" : "مطالبة - " + (p.company || p.owner || p.name).replace(/[\\/:*?"<>|]/g, "") + ".pdf";
+        var ready = {};
         function mk(btn, label, after) {
+          if (ready[label]) { var rf = ready[label]; ready[label] = null; btn.classList.remove("rdy"); btn.textContent = btn.dataset.t0; try { var rr = after(rf); if (rr && rr.catch) rr.catch(function (e) { if (!e || e.name !== "AbortError") toast(e && e.message ? e.message : "تعذر الإرسال"); }); } catch (e) { toast(e.message); } return; }
           btn.disabled = true; var t0 = btn.textContent; btn.textContent = "جارٍ تجهيز الـ PDF...";
-          letterPdf(gsel(), due.value).then(function (bl) { return after(new File([bl], fname, { type: "application/pdf" })); })
+          btn.dataset.t0 = t0;
+          letterPdf(gsel(), due.value).then(function (bl) { var f = new File([bl], fname, { type: "application/pdf" }); if (IOS && !window.Capacitor) { ready[label] = f; btn.disabled = false; btn.classList.add("rdy"); btn.textContent = "✅ الملف جاهز، دوس هنا " + (label === "dl" ? "للحفظ" : "للإرسال"); return "keep"; } return after(f); })
             .catch(function (e) { if (e && e.name === "AbortError") return; toast(e && e.message ? e.message : "تعذر إنشاء الـ PDF"); })
-            .then(function () { btn.disabled = false; btn.textContent = t0; });
+            .then(function (k) { if (k === "keep") return; btn.disabled = false; btn.textContent = t0; });
         }
         function dl(f) { var u = URL.createObjectURL(f), a = document.createElement("a"); a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 4000); }
         var sendBtn = h("button", { class: "btn block", type: "button", text: "📤 إرسال PDF للعميل" });
-        sendBtn.addEventListener("click", function () { mk(sendBtn, "", function (f) {
+        sendBtn.addEventListener("click", function () { mk(sendBtn, "send", function (f) {
           var ns = nativeShare(f, "مطالبة مالية"); if (ns) return ns;
           if (navigator.canShare && navigator.canShare({ files: [f] })) return navigator.share({ files: [f], title: "مطالبة مالية" });
           dl(f); toast("تم تنزيل الملف. أرسله للعميل من واتساب أو من التنزيلات.");
           if (p.phone) setTimeout(function () { window.open("https://wa.me/" + waPhone(p.phone), "_blank", "noopener"); }, 700);
         }); });
         var dlBtn = h("button", { class: "btn ghost block", type: "button", text: "⬇ تنزيل PDF" });
-        dlBtn.addEventListener("click", function () { mk(dlBtn, "", function (f) { var ns = nativeShare(f, "حفظ الملف"); if (ns) return ns; dl(f); toast("تم تنزيل الملف"); }); });
+        dlBtn.addEventListener("click", function () { mk(dlBtn, "dl", function (f) { var ns = nativeShare(f, "حفظ الملف"); if (ns) return ns; if (IOS && navigator.canShare && navigator.canShare({ files: [f] })) return navigator.share({ files: [f], title: "حفظ الملف" }); dl(f); toast("تم تنزيل الملف"); }); });
         add(area, sendBtn); add(area, dlBtn);
         add(area, h("button", { class: "btn ghost block", type: "button", text: "🖨 طباعة (للكمبيوتر)", onclick: function () { buildLetter(gsel(), due.value); setTimeout(function () { window.print(); }, 150); } }));
         add(area, h("div", { class: "mut", text: "زر الإرسال يفتح قائمة المشاركة (واتساب وغيره) بملف PDF جاهز. لو جهازك لا يدعم المشاركة ينزّل الملف ويفتح محادثة العميل." }));
@@ -642,7 +646,7 @@
       g.p.installments.forEach(function (i, k) { var on = g.idxs.indexOf(k) >= 0, tr = h("tr", { class: on ? "due" : "" }); [ORD[k] || k + 1, i.title, i.due ? fdate(i.due) : "—", Number(i.amount).toLocaleString("en-US"), i.paid ? "مدفوعة" : on ? "مطلوبة" : "قادمة"].forEach(function (x) { tr.appendChild(h("td", { text: x })); }); t.appendChild(tr); });
     });
     var recip = [];
-    if (p.company) recip.push({ t: "شركة: " + p.company, c: "rn" });
+    if (p.company) recip.push({ t: "السادة / " + p.company, c: "rn" });
     if (p.owner) recip.push({ t: (p.company ? "عناية الأستاذ المكرم / " : "الأستاذ المكرم / ") + p.owner, c: p.company ? "" : "rn" });
     var loc = [p.city, p.district].filter(Boolean).join("، "); if (loc) recip.push({ t: loc, c: "rs" }); if (p.phone) recip.push({ t: "جوال: " + p.phone, c: "rs" });
     var bank = S.settings.bank || {};

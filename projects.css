@@ -45,7 +45,8 @@
 .bar{margin-bottom:9px}.bar .r{display:flex;justify-content:space-between;font-size:13px}
 .ov{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.7);display:flex;align-items:flex-end;justify-content:center;animation:fade .25s both}
 .sheet{width:min(760px,100%);max-height:92vh;overflow:auto;background:#1b1815;border:1px solid var(--line);border-radius:26px 26px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom));animation:up .35s cubic-bezier(.2,.8,.2,1) both}
-.sheet h2{margin:0 0 8px;font-size:calc(18px*var(--fs,1))}
+.sheet{position:relative}.sheet .x{position:absolute;top:12px;left:12px;width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.06);color:inherit;font-size:16px;line-height:1;cursor:pointer;z-index:2}.sheet .btn.rdy{background:#1f7a3a!important;color:#fff!important;border-color:#1f7a3a!important}
+.sheet h2{margin:0 44px 8px 0;font-size:calc(18px*var(--fs,1))}
 .rad{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;margin-bottom:7px;background:var(--bg2)}.rad input{width:auto!important}
 .vars{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
 .bub{background:#1f3d2b;border:1px solid rgba(76,217,100,.35);border-radius:18px 18px 4px 18px;padding:12px 14px;white-space:pre-wrap;line-height:1.9;font-size:14px}
