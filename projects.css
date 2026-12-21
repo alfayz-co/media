@@ -142,3 +142,33 @@
 #pdfBox .lt .box,#printArea .lt .box{border:2px solid #c9782f;border-radius:12px;background:linear-gradient(135deg,#fff8ec,#fdeccd);padding:14px 20px;margin:16px 0}
 #pdfBox .lt .box b,#printArea .lt .box b{font-size:32px;color:#5e3515;display:block;margin:2px 0}
 #pdfBox .lt .bank,#printArea .lt .bank{background:#f6efe5;border:1px solid #e2cfb3;border-radius:12px;padding:12px 16px;margin:14px 0}
+
+/* ===== نوتة التذكير ===== */
+.tbr{display:flex;gap:8px;align-items:center}
+.nbtn{position:relative;height:40px;padding:0 12px;border-radius:12px;background:var(--bg2);border:1px solid var(--line);color:var(--tx);font-weight:700;font-size:14px;white-space:nowrap;cursor:pointer}
+.nbtn:hover{border-color:var(--ac)}
+.nbdg{position:absolute;top:-6px;inset-inline-start:-6px;min-width:20px;height:20px;padding:0 5px;border-radius:99px;background:var(--ac);color:var(--on-ac);font-size:11px;font-weight:800;display:grid;place-items:center;line-height:1}
+.nban{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:12px 14px;border-radius:16px;border:1px solid rgba(255,179,64,.45);background:linear-gradient(135deg,rgba(255,179,64,.16),rgba(217,142,69,.08));cursor:pointer;animation:up .4s both}
+.nban.late{border-color:rgba(255,122,107,.5);background:linear-gradient(135deg,rgba(255,90,90,.16),rgba(217,142,69,.07))}
+.nban .ic{font-size:20px}.nban .tx{flex:1;min-width:0;font-size:14px;line-height:1.7}
+.nban .go{font-size:12px;font-weight:800;color:var(--ac2);white-space:nowrap}
+.nban .x{width:30px;height:30px;flex-shrink:0;border-radius:50%;border:1px solid var(--line);background:rgba(0,0,0,.25);color:inherit;font-size:13px;line-height:1;cursor:pointer}
+.nform{padding:12px;margin-bottom:12px}.nform .chips{padding:10px 0 0}
+.pj .nta{min-height:76px}
+.ndate{display:flex;gap:8px;align-items:center}.ndate input{flex:1}.ndate .mini{white-space:nowrap;padding:10px 12px}
+.nlist{display:grid;gap:9px}
+.nrow{display:flex;gap:10px;align-items:flex-start;padding:11px 12px}
+.nrow .t{flex:1;min-width:0}
+.nb{white-space:pre-wrap;word-break:break-word;line-height:1.8;font-size:calc(15px*var(--fs,1))}
+.nmeta{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.ntag,.ndue{font-size:11.5px;padding:3px 10px;border-radius:99px;border:1px solid var(--line);color:var(--mut);background:transparent;font-weight:700;font-family:inherit}
+.ntag.pj{color:var(--ac2);border-color:rgba(240,194,122,.4);cursor:pointer}.ntag.nw{color:#7ec8ff;border-color:rgba(126,200,255,.4)}
+.ndue.today{color:#ffb340;border-color:rgba(255,179,64,.45);background:rgba(255,179,64,.1)}
+.ndue.late{color:#ff7a6b;border-color:rgba(255,122,107,.45);background:rgba(255,90,90,.1)}
+.nrow.late{border-color:rgba(255,122,107,.4)}.nrow.today{border-color:rgba(255,179,64,.4)}
+.ntick{width:28px;height:28px;flex-shrink:0;margin-top:2px;border-radius:50%;border:2px solid var(--ac);background:transparent;color:var(--on-ac);font-weight:900;font-size:14px;line-height:1;display:grid;place-items:center;cursor:pointer}
+.ntick.on{background:#4cd964;border-color:#4cd964}
+.nact{display:flex;gap:6px;flex-shrink:0}.nact .mini{min-width:34px;min-height:32px}.nact .mini.sure{background:#ff5a5a;border-color:#ff5a5a;color:#fff}
+.nrow.done{opacity:.6}.nrow.done .nb{text-decoration:line-through;color:var(--mut)}
+.nmiss{padding:14px;line-height:1.9}
+@media (max-width:380px){.nbtn{padding:0 9px;font-size:13px}.tb h1{font-size:18px}}

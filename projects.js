@@ -190,13 +190,154 @@
     document.body.appendChild(ov); return { close: close, el: sh };
   }
 
+  // ======================= نوتة التذكير =======================
+  // جدول reminders منفصل؛ لو مش موجود الصفحة تشتغل عادي والنوتة تقول تعمل إيه.
+  var NOTES = { list: [], missing: false, err: "", f: "open" };
+  function loadNotes() {
+    return AUTH.api("/rest/v1/reminders?select=*&order=created_at.desc").then(function (r) { NOTES.list = Array.isArray(r) ? r : []; NOTES.missing = false; NOTES.err = ""; })
+      .catch(function (e) { NOTES.list = []; NOTES.missing = e.status === 404 || e.status === 400; NOTES.err = NOTES.missing ? "" : e.message; });
+  }
+  function noteDueState(n) { if (n.done || !n.due) return ""; var t = today(); return n.due < t ? "late" : n.due === t ? "today" : "soon"; }
+  function dueNotes() { return NOTES.list.filter(function (n) { var s = noteDueState(n); return s === "late" || s === "today"; }); }
+  function openCount() { return NOTES.list.filter(function (n) { return !n.done; }).length; }
+  function sortNotes(a) {
+    return a.slice().sort(function (x, y) {
+      if (x.done !== y.done) return x.done ? 1 : -1;
+      if (x.done) return String(y.done_at || "").localeCompare(String(x.done_at || ""));
+      if (!!x.due !== !!y.due) return x.due ? -1 : 1;
+      if (x.due && y.due && x.due !== y.due) return x.due.localeCompare(y.due);
+      return String(y.created_at || "").localeCompare(String(x.created_at || ""));
+    });
+  }
+  function projName(id) { var p = S.projects.filter(function (x) { return x.id === id; })[0]; return p ? p.name : ""; }
+  function openNotes() {
+    var box = h("div"), sh = sheet("📝 النوتة", box), edit = null;
+    function draw() {
+      clear(box);
+      if (NOTES.missing) {
+        box.appendChild(h("div", { class: "cd nmiss" },
+          h("p", { text: "النوتة محتاجة خطوة واحدة في Supabase قبل ما تشتغل:" }),
+          h("p", { class: "mut", text: "افتح Supabase ← SQL Editor ← New query، والصق ملف supabase-notes.sql كله، واضغط Run." }),
+          h("button", { class: "btn block", type: "button", text: "عملتها، جرّب تاني", onclick: function () { this.disabled = true; loadNotes().then(function () { draw(); refreshList(); }); } })));
+        return;
+      }
+      if (NOTES.err) box.appendChild(h("p", { class: "saved bad", text: NOTES.err }));
+      box.appendChild(form());
+      var all = NOTES.list, cn = { open: all.length, project: 0, new: 0, done: 0 };
+      all.forEach(function (n) { if (n.done) cn.done++; else cn[n.kind === "project" ? "project" : "new"]++; });
+      var chips = h("div", { class: "chips" });
+      [["open", "الكل"], ["project", "📁 مشاريع"], ["new", "🆕 شغل جديد"], ["done", "✓ اتعمل"]].forEach(function (c) {
+        chips.appendChild(h("button", { class: "chip" + (NOTES.f === c[0] ? " on" : ""), type: "button", text: c[1] + " " + cn[c[0]], onclick: function () { NOTES.f = c[0]; draw(); } }));
+      });
+      box.appendChild(chips);
+      var rows = sortNotes(all).filter(function (n) {
+        if (NOTES.f === "done") return n.done;
+        if (NOTES.f === "open") return true;
+        return (n.kind === "project" ? "project" : "new") === NOTES.f;
+      });
+      var list = h("div", { class: "nlist" });
+      if (!rows.length) list.appendChild(h("div", { class: "emp", text: all.length ? "مفيش حاجة هنا." : "النوتة فاضية. اكتب أول تذكير فوق." }));
+      var doneHead = false;
+      rows.forEach(function (n) {
+        if (n.done && !doneHead && NOTES.f !== "done") { doneHead = true; list.appendChild(h("div", { class: "sec2", text: "✓ اتعمل" })); }
+        list.appendChild(row(n));
+      });
+      box.appendChild(list);
+    }
+    function form() {
+      var d = edit ? { body: edit.body, kind: edit.kind, project_id: edit.project_id, due: edit.due || "" } : { body: "", kind: "new", project_id: "", due: "" };
+      var ta = h("textarea", { maxlength: 600, placeholder: "عايز تفتكر إيه؟", class: "nta" }); ta.value = d.body;
+      ta.addEventListener("input", function () { d.body = ta.value; });
+      var seg = h("div", { class: "chips" }), sel = h("select"), selWrap = h("label", { class: "lbl" }, "المشروع", sel);
+      sel.appendChild(h("option", { value: "", text: "اختار المشروع" }));
+      S.projects.forEach(function (p) { sel.appendChild(h("option", { value: p.id, text: p.name, selected: p.id === d.project_id })); });
+      sel.addEventListener("change", function () { d.project_id = sel.value; });
+      function drawSeg() {
+        clear(seg);
+        [["project", "📁 مشروع"], ["new", "🆕 شغل جديد"]].forEach(function (c) { seg.appendChild(h("button", { class: "chip" + (d.kind === c[0] ? " on" : ""), type: "button", text: c[1], onclick: function () { d.kind = c[0]; drawSeg(); } })); });
+        selWrap.hidden = d.kind !== "project";
+      }
+      drawSeg();
+      var du = h("input", { type: "date", value: d.due }); du.addEventListener("change", function () { d.due = du.value; });
+      var clr = h("button", { class: "mini", type: "button", text: "بدون تاريخ", onclick: function () { du.value = ""; d.due = ""; } });
+      var msg = h("div", { class: "saved" });
+      var go = h("button", { class: "btn block", type: "button", text: edit ? "حفظ التعديل" : "＋ أضف التذكير", onclick: function () {
+        var body = d.body.trim();
+        if (!body) { msg.className = "saved bad"; msg.textContent = "اكتب التذكير الأول."; ta.focus(); return; }
+        if (d.kind === "project" && !d.project_id) { msg.className = "saved bad"; msg.textContent = "اختار المشروع، أو خليه «شغل جديد»."; return; }
+        var rec = { body: body, kind: d.kind, project_id: d.kind === "project" ? d.project_id : null, due: d.due || null, updated_at: new Date().toISOString() };
+        go.disabled = true;
+        var req = edit
+          ? AUTH.api("/rest/v1/reminders?id=eq." + encodeURIComponent(edit.id), { method: "PATCH", json: rec, prefer: "return=representation" })
+          : AUTH.api("/rest/v1/reminders", { method: "POST", json: rec, prefer: "return=representation" });
+        req.then(function (r) {
+          var saved = r && r[0]; if (!saved) throw new Error("تعذر الحفظ");
+          if (edit) NOTES.list = NOTES.list.map(function (x) { return x.id === saved.id ? saved : x; }); else NOTES.list.unshift(saved);
+          toast(edit ? "اتعدّل ✓" : "اتضاف ✓"); edit = null; if (NOTES.f === "done") NOTES.f = "open"; draw(); refreshList();
+        }).catch(function (e) {
+          go.disabled = false;
+          if (e.status === 404) { NOTES.missing = true; draw(); return; }
+          msg.className = "saved bad"; msg.textContent = e.message;
+        });
+      } });
+      var wrap = h("div", { class: "cd nform" }, ta, seg, selWrap,
+        h("label", { class: "lbl" }, "تاريخ التذكير (اختياري)", h("div", { class: "ndate" }, du, clr)), msg, go,
+        edit ? h("button", { class: "btn ghost block", type: "button", text: "إلغاء التعديل", onclick: function () { edit = null; draw(); } }) : null);
+      if (edit) setTimeout(function () { ta.focus(); }, 50);
+      return wrap;
+    }
+    function row(n) {
+      var st = noteDueState(n), meta = h("div", { class: "nmeta" });
+      if (n.kind === "project") {
+        var nm = projName(n.project_id);
+        meta.appendChild(nm ? h("button", { class: "ntag pj", type: "button", text: "📁 " + nm, onclick: function () { sh.close(); location.hash = "#p/" + n.project_id; } }) : h("span", { class: "ntag", text: "📁 مشروع اتمسح" }));
+      } else meta.appendChild(h("span", { class: "ntag nw", text: "🆕 شغل جديد" }));
+      if (n.due) meta.appendChild(h("span", { class: "ndue " + st, text: st === "late" ? "⏰ فات ميعاده: " + fdate(n.due) : st === "today" ? "🔔 النهارده" : "🔔 " + fdate(n.due) }));
+      var tick = h("button", { class: "ntick" + (n.done ? " on" : ""), type: "button", "aria-label": n.done ? "رجّعه مفتوح" : "اتعمل", text: n.done ? "✓" : "" });
+      tick.addEventListener("click", function () {
+        tick.disabled = true; var want = !n.done;
+        AUTH.api("/rest/v1/reminders?id=eq." + encodeURIComponent(n.id), { method: "PATCH", json: { done: want, done_at: want ? new Date().toISOString() : null, updated_at: new Date().toISOString() }, prefer: "return=minimal" })
+          .then(function () { n.done = want; n.done_at = want ? new Date().toISOString() : null; toast(want ? "اتعمل ✓" : "رجع مفتوح"); draw(); refreshList(); })
+          .catch(function (e) { tick.disabled = false; toast(e.message); });
+      });
+      var del = h("button", { class: "mini", type: "button", text: "🗑", "aria-label": "مسح" });
+      del.addEventListener("click", function () {
+        if (!del.classList.contains("sure")) { del.classList.add("sure"); del.textContent = "متأكد؟"; setTimeout(function () { if (del.isConnected) { del.classList.remove("sure"); del.textContent = "🗑"; } }, 3000); return; }
+        del.disabled = true;
+        AUTH.api("/rest/v1/reminders?id=eq." + encodeURIComponent(n.id), { method: "DELETE", prefer: "return=minimal" })
+          .then(function () { NOTES.list = NOTES.list.filter(function (x) { return x.id !== n.id; }); if (edit && edit.id === n.id) edit = null; toast("اتمسح"); draw(); refreshList(); })
+          .catch(function (e) { del.disabled = false; toast(e.message); });
+      });
+      var acts = h("div", { class: "nact" }, n.done ? null : h("button", { class: "mini", type: "button", text: "✎", "aria-label": "تعديل", onclick: function () { edit = n; draw(); sh.el.scrollTop = 0; } }), del);
+      return h("div", { class: "cd nrow" + (n.done ? " done" : "") + (st ? " " + st : "") }, tick, h("div", { class: "t" }, h("div", { class: "nb", text: n.body }), meta), acts);
+    }
+    draw();
+  }
+  // يحدّث الزرار وشريط التنبيه في القائمة من غير ما يعيد رسم الصفحة كلها
+  function refreshList() {
+    var b = document.getElementById("nBadge"); if (b) { var c = openCount(); b.textContent = c; b.hidden = !c; }
+    var bn = document.getElementById("nBanner"); if (bn) bn.replaceWith(noteBanner());
+  }
+  function noteBanner() {
+    var dn = dueNotes(), off = false;
+    try { off = sessionStorage.getItem("alfNoteBan") === today(); } catch (e) {}
+    if (!dn.length || off) return h("div", { id: "nBanner", hidden: true });
+    var late = dn.filter(function (n) { return noteDueState(n) === "late"; }).length;
+    var txt = dn.length === 1 ? "عندك تذكير " + (late ? "فات ميعاده" : "ميعاده النهارده") + ": «" + dn[0].body.slice(0, 60) + (dn[0].body.length > 60 ? "…" : "") + "»"
+      : "عندك " + dn.length + " تذكيرات ميعادها النهارده" + (late ? " أو فات" : "");
+    var x = h("button", { class: "x", type: "button", "aria-label": "إخفاء", text: "✕", onclick: function (e) { e.stopPropagation(); try { sessionStorage.setItem("alfNoteBan", today()); } catch (er) {} refreshList(); } });
+    return h("div", { id: "nBanner", class: "nban" + (late ? " late" : ""), role: "button", tabindex: "0", onclick: openNotes }, h("span", { class: "ic", text: "🔔" }), h("span", { class: "tx", text: txt }), h("span", { class: "go", text: "افتح النوتة" }), x);
+  }
+
   // ======================= القائمة =======================
   function viewList() {
     CUR = null; clear($app);
     var ps = S.projects, col = 0, rem = 0, exp = 0;
     ps.forEach(function (p) { var c = paidSum(p); col += c; rem += Math.max(0, (Number(p.price) || 0) - c); exp += expSum(p); });
-    $app.appendChild(h("div", { class: "tb" }, gateBtn(), h("h1", { text: "مشاريعي" }), h("button", { class: "ib", type: "button", text: "⚙", "aria-label": "الإعدادات", onclick: openSettings })));
+    var nb = h("span", { id: "nBadge", class: "nbdg", text: openCount() }); nb.hidden = !openCount();
+    $app.appendChild(h("div", { class: "tb" }, gateBtn(), h("h1", { text: "مشاريعي" }), h("div", { class: "tbr" }, h("button", { class: "nbtn", type: "button", "aria-label": "النوتة", onclick: openNotes }, h("span", { text: "📝 النوتة" }), nb), h("button", { class: "ib", type: "button", text: "⚙", "aria-label": "الإعدادات", onclick: openSettings }))));
     $app.appendChild(navRow(null));
+    $app.appendChild(noteBanner());
     $app.appendChild(h("div", { class: "sum" },
       h("div", { class: "cd" }, h("small", { text: "المحصّل" }), h("b", { class: "ok", text: money(col) })),
       h("div", { class: "cd" }, h("small", { text: "المتبقي عند العملاء" }), h("b", { class: "warn", text: money(rem) })),
@@ -699,7 +840,7 @@
   clear($app); $app.appendChild(h("div", { class: "emp", text: "جارٍ التحميل..." }));
   AUTH.restore().then(function (ok) {
     if (!ok) { location.replace("gate.html"); return; }
-    return loadAll().then(route).catch(function (e) { clear($app); $app.appendChild(h("div", { class: "emp" }, h("p", { text: e.message }), h("a", { class: "btn", href: "gate.html", text: "العودة للبوابة" }))); });
+    return loadAll().then(loadNotes).then(route).catch(function (e) { clear($app); $app.appendChild(h("div", { class: "emp" }, h("p", { text: e.message }), h("a", { class: "btn", href: "gate.html", text: "العودة للبوابة" }))); });
   });
   if ("serviceWorker" in navigator) addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
 })();
