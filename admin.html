@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>لوحة إدارة الفايز</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co; base-uri 'self'; object-src 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co https://www.tiktok.com; base-uri 'self'; object-src 'none'; form-action 'none'">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="logofx.css">
@@ -58,7 +58,7 @@
       <label for="wFile" id="wFileBox">الملف<input id="wFile" type="file" accept="image/*"></label>
       <label for="wYt" id="wYtBox" hidden>رابط الفيديو (أي منصة، يُكتشف النوع تلقائياً)<input id="wYt" dir="ltr" maxlength="500" placeholder="https://..."></label>
       <label for="wThumb" id="wThumbBox" hidden>صورة غلاف (اختياري، تظهر في الشريط والمعرض)<input id="wThumb" type="file" accept="image/*"></label>
-      <p class="hint" id="wHint">الصور تُصغَّر تلقائياً. أقصى حجم للفيديو 50 ميجا. للرابط: انسخ رابط الفيديو الكامل من المتصفح. يوتيوب وتيك توك وإنستجرام وفيمو وفيسبوك تُشغَّل داخل الموقع، وأي منصة أخرى يظهر لها زر فتح الرابط. روابط تيك توك المختصرة (vm.tiktok.com) لا تُشغَّل داخل الموقع، استخدم الرابط الكامل.</p>
+      <p class="hint" id="wHint">الصور تُصغَّر تلقائياً. أقصى حجم للفيديو 50 ميجا. للرابط: انسخ رابط الفيديو الكامل من المتصفح. يوتيوب وتيك توك (حتى الروابط المختصرة vm و vt) وفيسبوك (فيديو أو ريلز أو fb.watch) وإنستجرام وفيمو تُشغَّل داخل الموقع، وتحت كل فيديو زر «فتح في المنصة». بعض ريلز فيسبوك اللي فيها موسيقى محمية فيسبوك نفسه بيمنع تشغيلها برا، ودي بتفتح من الزر.</p>
       <button class="btn" id="wAdd" type="button">إضافة العمل</button>
       <h2>الأعمال الحالية</h2>
       <div class="list" id="wList"></div>
@@ -165,9 +165,9 @@
 </main>
 <script src="config.js"></script>
 <script src="logo.js"></script>
-<script src="lib.js"></script>
+<script src="lib.js?v=14"></script>
 <script src="auth.js"></script>
-<script src="admin.js"></script>
+<script src="admin.js?v=14"></script>
 <script src="notify.js"></script>
 </body>
 </html>

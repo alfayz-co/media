@@ -101,6 +101,16 @@
       r.appendChild(d); r.appendChild(acts); box.appendChild(r);
     });
   }
+  // روابط تيك توك المختصرة (vm / vt / t): نجيب الرابط الكامل من تيك توك عشان الفيديو يشتغل جوه الموقع
+  function resolveLink(d) {
+    if (d.type !== "tiktok" || /\/video\/\d{8,25}/.test(d.src)) return Promise.resolve(d);
+    return fetch("https://www.tiktok.com/oembed?url=" + encodeURIComponent(d.src)).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      var id = j && String(j.embed_product_id || ""), au = j && String(j.author_unique_id || "");
+      if (/^\d{8,25}$/.test(id)) d.src = "https://www.tiktok.com/@" + (/^[\w.]{1,40}$/.test(au) ? au : "_") + "/video/" + id;
+      else d.warn = 1;
+      return d;
+    }).catch(function () { d.warn = 1; return d; });
+  }
   function editWork(w, row) {
     row.textContent = ""; row.className = "row editing";
     var ef = el("div", "ef");
@@ -115,9 +125,10 @@
       if (busy) return;
       var title = t.value.trim(); if (title.length < 2) return msg("العنوان قصير.", true);
       var patch = { title: title, cat: c.value }, oldThumb = null;
-      try { if (u) { var dd = A.detect(u.value); patch.src = dd.src; patch.type = dd.type; } } catch (e) { return msg(e.message, true); }
+      var dd = null; try { if (u) dd = A.detect(u.value); } catch (e) { return msg(e.message, true); }
       lock(save, true); msg("جارٍ الحفظ...");
-      var prep = th && th.files[0] ? uploadImage(th.files[0], "works", 1200).then(function (p) { patch.thumb = p; oldThumb = w.thumb; }) : Promise.resolve();
+      var prep = (dd ? resolveLink(dd).then(function (r) { patch.src = r.src; patch.type = r.type; }) : Promise.resolve())
+        .then(function () { return th && th.files[0] ? uploadImage(th.files[0], "works", 1200).then(function (p) { patch.thumb = p; oldThumb = w.thumb; }) : null; });
       prep.then(function () { return api("/rest/v1/works?id=eq." + encodeURIComponent(w.id), { method: "PATCH", json: patch }); })
         .then(function () { return oldThumb ? removeObj(oldThumb) : null; })
         .then(function () { return readRows("works"); })
@@ -137,13 +148,13 @@
     if (type === "video" && file.size > MAX_VIDEO) return msg("حجم الفيديو أكبر من 50 ميجا. ارفعه على يوتيوب والصق الرابط.", true);
     var b = $("#wAdd"); lock(b, true); msg("جارٍ الرفع، انتظر...");
     var row = { title: title, cat: cat, type: type, src: src, thumb: "" };
-    var prep;
+    var prep, warn = 0;
     if (type === "image") prep = uploadImage(file, "works", 1600).then(function (p) { row.src = p; });
     else if (type === "video") { var ext = (file.name.split(".").pop() || "mp4").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 4) || "mp4"; prep = upload("works/" + safeName(file.name, ext), file, file.type || "video/mp4").then(function (p) { row.src = p; }); }
-    else prep = thumb ? uploadImage(thumb, "works", 1200).then(function (p) { row.thumb = p; }) : Promise.resolve();
+    else prep = resolveLink({ type: type, src: src }).then(function (r) { row.src = r.src; warn = r.warn; return thumb ? uploadImage(thumb, "works", 1200).then(function (p) { row.thumb = p; }) : null; });
     prep.then(function () { return api("/rest/v1/works", { method: "POST", json: row }); })
       .then(function () { return readRows("works"); })
-      .then(function (rows) { drawWorks(rows); ["#wTitle", "#wFile", "#wYt", "#wThumb"].forEach(function (s) { $(s).value = ""; }); msg("تمت الإضافة وتظهر في الموقع فوراً."); })
+      .then(function (rows) { drawWorks(rows); ["#wTitle", "#wFile", "#wYt", "#wThumb"].forEach(function (s) { $(s).value = ""; }); msg(warn ? "تمت الإضافة. تيك توك مرجعش الرابط الكامل للرابط المختصر ده، فهيظهر زرار فتح في تيك توك. لو عايزه يشتغل جوه الموقع افتح الفيديو وانسخ الرابط الكامل." : "تمت الإضافة وتظهر في الموقع فوراً."); })
       .catch(function (e) { msg(e.message || "فشل الرفع.", true); }).then(function () { lock(b, false); });
   }
   function removeWork(w, b) {
@@ -541,7 +552,7 @@
       { k: "hero.btn1", l: "نص الزر الأول", m: 30 }, { k: "hero.btn2", l: "نص الزر الثاني", m: 30 },
       { k: "hero.stripTitle", l: "عنوان الشريط المتحرك", m: 40 },
       { k: "hero.bg", l: "صورة خلفية الواجهة (اختياري)", img: 1, max: 1920 },
-      { k: "hero.videoUrl", l: "فيديو الواجهة: رابط من أي منصة (يوتيوب يعمل تلقائياً، والباقي بزر تشغيل)", dir: 1, m: 500, v: function (x) { if (!x) return ""; try { A.detect(x); return ""; } catch (e) { return e.message; } } },
+      { k: "hero.videoUrl", l: "فيديو الواجهة: رابط من أي منصة (يوتيوب وتيك توك وفيسبوك وإنستجرام وفيمو تشتغل في الواجهة مباشرة)", dir: 1, m: 500, v: function (x) { if (!x) return ""; try { A.detect(x); return ""; } catch (e) { return e.message; } } },
       { k: "hero.videoFile", l: "أو ارفع فيديو للواجهة (حتى 50 ميجا، يعمل تلقائياً بدون صوت ومتكرر). الملف المرفوع له الأولوية.", video: 1 },
       { h: "الأرقام" },
       { k: "stats", l: "الأرقام التي تعدّ من 0", list: 1, cols: [{ k: "n", l: "الرقم", num: 1 }, { k: "label", l: "الوصف" }], max: 6 },

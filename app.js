@@ -194,7 +194,13 @@
       var im2 = new Image(); im2.src = w.src; im2.alt = w.title; im2.draggable = false; if (!eager) im2.loading = "lazy"; d.appendChild(im2);
     } else if (PLAT[w.type]) {
       if (safePath(w.thumb)) { var im3 = new Image(); im3.src = w.thumb; im3.alt = w.title; im3.draggable = false; if (!eager) im3.loading = "lazy"; d.appendChild(im3); d.appendChild(el("span", "play", "▶")); }
-      else { d.style.setProperty("--h", (i * 37 + 20) % 22 + 14); d.appendChild(el("span", "ghost pf", PLAT[w.type])); }
+      else {
+        d.classList.add("pfc", "pf-" + w.type); d.appendChild(el("span", "pf-name", PLAT[w.type])); d.appendChild(el("span", "play", "▶"));
+        if (w.type === "tiktok" || w.type === "vimeo") oembed(w).then(function (o) {
+          if (!o || !o.thumb) return; var t = new Image(); t.alt = w.title; t.draggable = false; t.referrerPolicy = "no-referrer";
+          t.onload = function () { d.classList.add("has-th"); }; t.src = o.thumb; d.insertBefore(t, d.firstChild);
+        });
+      }
     } else {
       d.style.setProperty("--h", (i * 37 + 20) % 22 + 14); d.appendChild(el("span", "ghost", "▶"));
     }
@@ -252,24 +258,69 @@
     b.addEventListener("click", function () { openLightbox(w, idx); });
     return b;
   }
-  function embedOf(w) {
+  // رقم فيديو تيك توك من أي شكل للرابط الكامل
+  function ttId(u) { var m = String(u || "").match(/\/(?:video|v|embed(?:\/v2)?|player\/v1)\/(\d{8,25})/) || String(u || "").match(/[?&](?:item_id|share_item_id)=(\d{8,25})/); return m ? m[1] : ""; }
+  // روابط فيسبوك بكل أشكالها (reel / watch / videos / fb.watch / m. / fb.com / share)
+  function fbHref(u) {
+    var x; try { x = new URL(u); } catch (e) { return ""; }
+    var h = x.hostname.toLowerCase(), p = x.pathname;
+    if (!/(^|\.)(facebook\.com|fb\.watch|fb\.com)$/.test(h)) return "";
+    var m = p.match(/\/reels?\/(\d{6,25})/); if (m) return "https://www.facebook.com/reel/" + m[1] + "/";
+    if (/^\/watch\/?$/.test(p) && /^\d{6,25}$/.test(x.searchParams.get("v") || "")) return "https://www.facebook.com/watch/?v=" + x.searchParams.get("v");
+    if (/fb\.watch$/.test(h)) return "https://fb.watch" + p;
+    return "https://www.facebook.com" + p + (/^\/(story|permalink|video)\.php/.test(p) ? x.search : "");
+  }
+  function isPortrait(w) { var u = String(w.src || ""); return w.type === "tiktok" || w.type === "instagram" || (w.type === "facebook" && /\/(reels?|share\/r)\//i.test(u)); }
+  // hero: تشغيل تلقائي بدون صوت حيث تسمح المنصة
+  function embedOf(w, hero) {
     var u = String(w.src || ""), m;
     if (w.type === "youtube") { var id = ytId(u); return id ? { src: "https://www.youtube-nocookie.com/embed/" + id + "?autoplay=1&rel=0" } : null; }
     if (!/^https:\/\//i.test(u)) return null;
-    if (w.type === "tiktok") { m = u.match(/\/video\/(\d{8,25})/); return m ? { src: "https://www.tiktok.com/embed/v2/" + m[1], portrait: true } : null; }
+    if (w.type === "tiktok") { var t = ttId(u); return t ? { src: "https://www.tiktok.com/player/v1/" + t + "?autoplay=1&rel=0&description=1&music_info=1" + (hero ? "&muted=1&loop=1" : ""), portrait: true } : null; }
     if (w.type === "instagram") { m = u.match(/instagram\.com\/(?:[\w.]+\/)?(p|reels?|tv)\/([\w-]+)/); return m ? { src: "https://www.instagram.com/" + (m[1] === "reels" ? "reel" : m[1]) + "/" + m[2] + "/embed", portrait: true } : null; }
-    if (w.type === "vimeo") { m = u.match(/vimeo\.com\/(?:.*\/)?(\d{6,12})/); return m ? { src: "https://player.vimeo.com/video/" + m[1] } : null; }
-    if (w.type === "facebook") { return /^https:\/\/((www|m|web)\.facebook\.com|fb\.watch)\//i.test(u) ? { src: "https://www.facebook.com/plugins/video.php?show_text=false&href=" + encodeURIComponent(u) } : null; }
+    if (w.type === "vimeo") { m = u.match(/vimeo\.com\/(?:.*\/)?(\d{6,12})/); return m ? { src: "https://player.vimeo.com/video/" + m[1] + "?autoplay=1" + (hero ? "&muted=1&loop=1" : "") } : null; }
+    if (w.type === "facebook") { var f = fbHref(u); return f ? { src: "https://www.facebook.com/plugins/video.php?show_text=false&autoplay=" + (hero ? "false" : "true") + "&href=" + encodeURIComponent(f), portrait: isPortrait(w) } : null; }
     return null;
+  }
+  // oEmbed عام (تيك توك وفيمو) لمعرفة رقم الفيديو من الروابط المختصرة وصورة الغلاف. يتخزن في الجلسة
+  function oembed(w) {
+    var u = String(w.src || ""), api = w.type === "tiktok" ? "https://www.tiktok.com/oembed?url=" : w.type === "vimeo" ? "https://vimeo.com/api/oembed.json?url=" : "";
+    if (!api || !/^https:\/\//i.test(u)) return Promise.resolve(null);
+    var key = "oe:" + u, c; try { c = JSON.parse(sessionStorage.getItem(key) || "null"); } catch (e) { c = null; }
+    if (c && Date.now() - (c.t || 0) < 3 * 3600e3) return Promise.resolve(c);
+    return fetch(api + encodeURIComponent(u)).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (!j) return null;
+      var o = { t: Date.now(), id: String(j.embed_product_id || j.video_id || ""), thumb: /^https:\/\//.test(j.thumbnail_url || "") ? j.thumbnail_url : "" };
+      try { sessionStorage.setItem(key, JSON.stringify(o)); } catch (e) {}
+      return o;
+    }).catch(function () { return null; });
+  }
+  function platLink(w) {
+    var a = el("a", "lb-ext", "فتح في " + PLAT[w.type] + " ↗"); a.href = safeUrl(w.src); a.target = "_blank"; a.rel = "noopener noreferrer"; return a;
+  }
+  function frame(em, title) {
+    var f = document.createElement("iframe");
+    f.src = em.src; f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen; clipboard-write; web-share"; f.allowFullscreen = true; f.title = title; f.className = "lb-media" + (em.portrait ? " portrait" : "");
+    f.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
+    return f;
   }
   function openLightbox(w, i) {
     var lb = $("#lbBody"); lb.textContent = "";
     var em = embedOf(w);
     if (em) {
-      var f = document.createElement("iframe");
-      f.src = em.src; f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen"; f.allowFullscreen = true; f.title = w.title; f.className = "lb-media" + (em.portrait ? " portrait" : "");
-      f.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
-      lb.appendChild(f);
+      lb.appendChild(frame(em, w.title));
+      if (PLAT[w.type]) lb.appendChild(platLink(w)); // لو المنصة منعت التضمين (مثلاً ريلز فيها موسيقى محمية) يفضل زرار الفتح
+    } else if (w.type === "tiktok") {
+      // رابط مختصر (vm / vt / t): نجيب رقم الفيديو من تيك توك ونشغله هنا
+      var wait = el("div", "lb-open"); wait.appendChild(el("p", "", "جارٍ تحميل الفيديو...")); lb.appendChild(wait);
+      oembed(w).then(function (o) {
+        if ($("#lbBody") !== lb || !lb.contains(wait)) return;
+        wait.remove();
+        var id = o && /^\d{8,25}$/.test(o.id) ? o.id : "";
+        if (id) lb.insertBefore(frame({ src: "https://www.tiktok.com/player/v1/" + id + "?autoplay=1&rel=0&description=1&music_info=1", portrait: true }, w.title), lb.firstChild);
+        else lb.insertBefore(el("p", "lb-note", "تيك توك مسمحش بتشغيل الفيديو ده هنا، افتحه من الزرار تحت."), lb.firstChild);
+        lb.insertBefore(platLink(w), lb.children[1] || null);
+      });
     } else if (PLAT[w.type]) {
       var ob = el("div", "lb-open"); if (safePath(w.thumb)) { var ti = new Image(); ti.src = w.thumb; ti.alt = w.title; ti.className = "lb-media img"; ob.appendChild(ti); }
       var ol = el("a", "btn", "فتح الرابط في " + PLAT[w.type]); ol.href = safeUrl(w.src); ol.target = "_blank"; ol.rel = "noopener noreferrer"; ob.appendChild(ol); lb.appendChild(ob);
@@ -486,6 +537,9 @@
         var fr = document.createElement("iframe");
         fr.src = "https://www.youtube-nocookie.com/embed/" + d.src + "?autoplay=1&mute=1&loop=1&playlist=" + d.src + "&rel=0&playsinline=1";
         fr.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen"; fr.allowFullscreen = true; fr.title = "فيديو"; node = fr;
+      } else if (embedOf(d, true)) {
+        var he = embedOf(d, true), hf = frame(he, "فيديو"); hf.className = ""; node = hf;
+        if (he.portrait) hv.classList.add("portrait");
       } else {
         var w = { type: d.type, src: d.src, title: C.name, cat: "", thumb: "" };
         var b = el("button", "hv-card"); b.type = "button"; b.setAttribute("aria-label", "تشغيل الفيديو");

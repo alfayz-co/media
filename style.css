@@ -562,3 +562,18 @@ a.item.appi{display:block;text-decoration:none}
 }
 @media(min-width:1100px){#svcGrid{grid-template-columns:repeat(5,minmax(0,1fr))}}
 @media(min-width:1500px){#svcGrid{grid-template-columns:repeat(9,minmax(0,1fr));gap:12px}#svcGrid .svc{padding:12px}#svcGrid .svc .sc{height:84px}}
+/* روابط المنصات: زرار الفتح تحت الفيديو + غلاف بلون المنصة */
+.lb-ext{display:block;width:max-content;margin:10px auto 0;padding:8px 16px;border-radius:999px;border:1.5px solid var(--line);color:var(--tx);font-weight:800;font-size:14px;text-decoration:none}
+.lb-ext:hover{border-color:var(--ac);color:var(--ac2)}
+.lb-note{text-align:center;padding:30px 10px;font-weight:700}
+.ph.pfc{display:grid;place-items:center;position:relative;color:#fff;overflow:hidden}
+.ph.pfc>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .3s}
+.ph.pfc.has-th>img{opacity:1}
+.ph.pfc .pf-name{position:absolute;bottom:10px;inset-inline-start:12px;font-weight:900;font-size:calc(15px*var(--fs,1));letter-spacing:.3px;text-shadow:0 1px 4px rgba(0,0,0,.5);z-index:1}
+.ph.pfc .play{z-index:1}
+.ph.pf-tiktok{background:radial-gradient(circle at 30% 30%,#25f4ee55,transparent 55%),radial-gradient(circle at 70% 70%,#fe2c5555,transparent 55%),#010101}
+.ph.pf-facebook{background:linear-gradient(135deg,#1877f2,#0b4fb3)}
+.ph.pf-instagram{background:linear-gradient(45deg,#feda75,#fa7e1e,#d62976,#962fbf,#4f5bd5)}
+.ph.pf-vimeo{background:linear-gradient(135deg,#1ab7ea,#0d7fa5)}
+.ph.pf-link{background:linear-gradient(135deg,#3a3a3a,#1b1b1b)}
+.hero-video.portrait{aspect-ratio:9/16;width:min(300px,70vw);margin-inline:auto}
