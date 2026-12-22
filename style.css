@@ -88,9 +88,7 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;paddin
 .lightbox>div{width:min(900px,100%)}.lightbox p{text-align:center;color:var(--mut)}
 #lbClose{position:absolute;top:14px;left:20px;background:none;border:0;color:#fff;font-size:calc(38px*var(--fs,1))}
 @media(max-width:820px){
- .burger{display:block}
- nav{position:fixed;inset:60px 0 auto 0;flex-direction:column;background:var(--bg);padding:20px;border-bottom:1px solid var(--line);transform:translateY(-130%);transition:transform .3s}
- nav.open{transform:none}
+ #nav{display:none}
  .stats{grid-template-columns:repeat(2,1fr)}
  .about,.contact{grid-template-columns:1fr}
  .rec{top:78px}
@@ -417,3 +415,50 @@ nav a.on::after{content:"";position:absolute;inset:auto 0 -6px 0;height:2px;bord
 .scn .dl{animation:scdl 1.8s ease-in-out infinite}
 @keyframes scdl{50%{transform:translateY(8px)}}
 @media(max-width:640px){.app-grid{grid-template-columns:1fr 1fr;gap:12px}.app-c{padding:16px 10px}.app-lg{width:calc(84px*var(--ss,1));height:calc(84px*var(--ss,1));border-radius:20px}.app-hint{font-size:calc(12px*var(--fs,1))}}
+
+/* ===== القائمة ☰ (كل الصفحات) ===== */
+.top .burger{display:block;order:3;margin-inline-start:14px;cursor:pointer;border-radius:10px}
+.top .burger:hover span{background:var(--ac2)}
+.top .burger span{transition:transform .25s,opacity .25s}
+.top .burger.x span:nth-child(1){transform:translateY(7px) rotate(45deg)}.top .burger.x span:nth-child(2){opacity:0}.top .burger.x span:nth-child(3){transform:translateY(-7px) rotate(-45deg)}
+.top #nav{margin-inline-start:auto}
+.menu{position:fixed;z-index:49;top:calc(64px + env(safe-area-inset-top,0px));inset-inline-end:5vw;width:min(300px,90vw);display:grid;gap:2px;padding:10px;background:rgba(18,16,14,.97);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:18px;box-shadow:0 20px 50px rgba(0,0,0,.55);animation:mnin .25s var(--ease,ease)}
+.menu[hidden]{display:none}
+.menu a{display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:12px;color:var(--tx);font-weight:700;font-size:calc(16px*var(--fs,1))}
+.menu a:hover,.menu a.on{background:color-mix(in srgb,var(--ac) 16%,transparent);color:var(--ac2)}
+.menu .mi{width:28px;text-align:center;font-size:calc(18px*var(--is,1))}
+@keyframes mnin{from{opacity:0;transform:translateY(-8px)}}
+@media(max-width:820px){.menu{inset-inline:4vw;width:auto}}
+
+/* ===== أيقونات السوشيال بألوان المنصات ===== */
+.soc-i.s-instagram{background:radial-gradient(circle at 30% 107%,#fdf497 0%,#fdf497 5%,#fd5949 45%,#d6249f 60%,#285aeb 90%);border-color:transparent;color:#fff}
+.soc-i.s-tiktok{background:#010101;border-color:#2a2a2a;color:#fff}
+.soc-i.s-tiktok .ico{filter:drop-shadow(-1.5px -1px 0 #25f4ee) drop-shadow(1.5px 1px 0 #fe2c55)}
+.soc-i.s-youtube{background:#ff0000;border-color:transparent;color:#fff}
+.soc-i.s-facebook{background:#1877f2;border-color:transparent;color:#fff}
+.soc-i.s-twitter{background:#000;border-color:#2a2a2a;color:#fff}
+.soc-i.s-linkedin{background:#0a66c2;border-color:transparent;color:#fff}
+.soc-i.s-telegram{background:#26a5e4;border-color:transparent;color:#fff}
+.soc-i.s-whatsapp{background:#25d366;border-color:transparent;color:#fff}
+.soc-i[class*=" s-"]:not(.s-link):hover{background-color:inherit;filter:brightness(1.12);color:#fff;box-shadow:0 8px 20px rgba(0,0,0,.4)}
+.soc-i.s-instagram:hover{background:radial-gradient(circle at 30% 107%,#fdf497 0%,#fdf497 5%,#fd5949 45%,#d6249f 60%,#285aeb 90%)}
+.soc-i.s-tiktok:hover{background:#010101}.soc-i.s-youtube:hover{background:#ff0000}.soc-i.s-facebook:hover{background:#1877f2}
+.soc-i.s-twitter:hover{background:#000}.soc-i.s-linkedin:hover{background:#0a66c2}.soc-i.s-telegram:hover{background:#26a5e4}.soc-i.s-whatsapp:hover{background:#25d366}
+/* «تابعنا»: أيقونات أكبر شوية ومسافة أقل، فشريط الأرقام تحتها مايتحركش */
+.social-bar{padding-block:17px;gap:16px}
+.social-bar .social-icons{gap:14px}
+.social-bar .soc-i{width:calc(56px*var(--is,1));height:calc(56px*var(--is,1))}
+.social-bar .soc-i .ico{width:calc(26px*var(--is,1));height:calc(26px*var(--is,1))}
+
+/* ===== إشعارات المحادثة (لصاحب الموقع) ===== */
+.ntf-box{position:fixed;z-index:200;top:calc(10px + env(safe-area-inset-top,0px));inset-inline:10px;display:grid;gap:8px;justify-items:center;pointer-events:none}
+.ntf{pointer-events:auto;width:min(460px,100%);display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;background:rgba(24,20,16,.97);border:1px solid color-mix(in srgb,var(--ac) 55%,transparent);box-shadow:0 16px 40px rgba(0,0,0,.6),0 0 0 4px color-mix(in srgb,var(--ac) 12%,transparent);color:var(--tx);animation:ntfin .35s var(--ease,ease);transition:opacity .35s,transform .35s}
+.ntf.out{opacity:0;transform:translateY(-12px)}
+.ntf-av{width:40px;height:40px;flex-shrink:0;border-radius:50%;display:grid;place-items:center;font-weight:900;background:linear-gradient(135deg,var(--ac),var(--ac2));color:var(--on-ac,#150d06)}
+.ntf-tx{flex:1;min-width:0;display:grid;gap:2px}.ntf-tx b{font-size:15px}.ntf-tx small{color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ntf-x{background:none;border:0;color:var(--mut);font-size:16px;padding:6px;cursor:pointer}
+@keyframes ntfin{from{opacity:0;transform:translateY(-16px)}}
+.ntf-ask{position:fixed;z-index:199;bottom:calc(16px + env(safe-area-inset-bottom,0px));inset-inline:12px;margin:0 auto;width:min(460px,calc(100% - 24px));display:grid;gap:10px;padding:14px 16px;border-radius:16px;background:rgba(24,20,16,.98);border:1px solid var(--line);box-shadow:0 16px 40px rgba(0,0,0,.6);color:var(--tx);animation:ntfin .35s}
+.ntf-ask .ntf-b{display:flex;gap:10px;align-items:center}
+.ntf-no{background:none;border:1px solid var(--line);color:var(--mut);border-radius:10px;padding:7px 14px;font:inherit;cursor:pointer}
+.ntf-m{color:var(--ac2)}.ntf-m:empty{display:none}

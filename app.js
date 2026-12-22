@@ -119,17 +119,38 @@
   if ($("#mailLink") && C.email) { $("#mailLink").hidden = false; $("#mailLink").href = "mailto:" + C.email; }
   function drawSocial(box) {
     C.social.forEach(function (x) {
-      var a = el("a", "soc-i"); a.href = safeUrl(x.url); a.target = "_blank"; a.rel = "noopener noreferrer"; a.title = x.name; a.setAttribute("aria-label", x.name);
+      var a = el("a", "soc-i s-" + socialKind(x)); a.href = safeUrl(x.url); a.target = "_blank"; a.rel = "noopener noreferrer"; a.title = x.name; a.setAttribute("aria-label", x.name);
       a.appendChild(icon(socialKind(x))); box.appendChild(a);
     });
   }
   drawSocial($("#soc"));
   if ($("#socialBar")) { if (C.social.length) { $("#socialBar").hidden = false; drawSocial($("#socialIcons")); } }
 
-  // ---------- القائمة ----------
+  // ---------- القائمة ☰: كل صفحات وأقسام الموقع ----------
   var burger = $("#burger"), nav = $("#nav");
-  burger.addEventListener("click", function () { var o = nav.classList.toggle("open"); burger.setAttribute("aria-expanded", o); });
-  nav.addEventListener("click", function (e) { if (e.target.tagName === "A") { nav.classList.remove("open"); burger.setAttribute("aria-expanded", false); } });
+  var menu = el("nav", "menu"); menu.id = "menu"; menu.hidden = true; menu.setAttribute("aria-label", "كل الصفحات");
+  var hp = PAGE === "home" ? "" : "index.html";
+  [["🏠", "الرئيسية", "index.html"], ["🎬", "أعمالنا", "works.html"], ["📢", "العروض", "offers.html"], ["🛠", "خدماتنا", hp + "#services"],
+   ["👥", "عملاؤنا", hp + "#clients"], ["🌐", "المواقع والتطبيقات", hp + "#apps"], ["☎", "تواصل معنا", hp + "#contact"], ["🔐", "بوابة العملاء", "client.html"]].forEach(function (m) {
+    var a = el("a", ""); a.href = m[2]; a.appendChild(el("span", "mi", m[0])); a.appendChild(el("span", "", m[1]));
+    if ((PAGE === "works" && m[2] === "works.html") || (PAGE === "offers" && m[2] === "offers.html") || (PAGE === "home" && m[2] === "index.html")) a.className = "on";
+    if (PAGE === "home" && m[2] === "index.html") a.addEventListener("click", function (e) { e.preventDefault(); closeMenu(); window.scrollTo({ top: 0, behavior: "smooth" }); });
+    menu.appendChild(a);
+  });
+  document.body.appendChild(menu);
+  burger.setAttribute("aria-controls", "menu");
+  function closeMenu() { menu.hidden = true; burger.classList.remove("x"); burger.setAttribute("aria-expanded", "false"); }
+  burger.addEventListener("click", function (e) { e.stopPropagation(); var o = menu.hidden; menu.hidden = !o; burger.classList.toggle("x", o); burger.setAttribute("aria-expanded", String(o)); });
+  menu.addEventListener("click", function (e) { if (e.target.closest("a")) closeMenu(); });
+  document.addEventListener("click", function (e) { if (!menu.hidden && !menu.contains(e.target) && !burger.contains(e.target)) closeMenu(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeMenu(); });
+  // لو الضغط على قسم مخفي (مثلاً مفيش عملاء لسه) ينزل لأقرب قسم ظاهر
+  menu.addEventListener("click", function (e) {
+    var a = e.target.closest("a"); if (!a || PAGE !== "home") return;
+    var h = a.getAttribute("href"); if (h.charAt(0) !== "#") return;
+    var t = document.querySelector(h); if (t && t.hidden) { e.preventDefault(); var c = document.querySelector("#contact"); if (c) c.scrollIntoView({ behavior: "smooth" }); }
+  });
+  nav.addEventListener("click", function (e) { if (e.target.tagName === "A") closeMenu(); });
 
   // ---------- اختصار لوحة التحكم: Ctrl + Shift + Z ----------
   function goAdmin() { location.href = "gate.html"; }

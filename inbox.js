@@ -9,7 +9,7 @@
     return h("div", { class: "tb" }, back ? h("button", { class: "ib", type: "button", text: "›", onclick: back }) : h("a", { class: "ib", href: "gate.html", text: "›" }), h("h1", { text: title }), h("a", { class: "ib", href: "gate.html", text: "🏠", "aria-label": "البوابة" }));
   }
   function listView() {
-    cur = null; clearInterval(timer); document.title = "المحادثات المباشرة";
+    cur = null; window.ALF_INBOX_CUR = null; clearInterval(timer); document.title = "المحادثات المباشرة";
     function draw(rows) {
       clear($app); $app.appendChild(top("المحادثات المباشرة"));
       if (!rows.length) { $app.appendChild(h("div", { class: "emp", text: "لا توجد محادثات بعد. تظهر هنا عندما يكتب لك زائر من زر «تحدث مع موظف» في الموقع." })); return; }
@@ -26,7 +26,7 @@
     load(); timer = setInterval(load, 6000);
   }
   function convView(t) {
-    cur = t; clearInterval(timer); clear($app); var after = 0;
+    cur = t; window.ALF_INBOX_CUR = t.id; clearInterval(timer); clear($app); var after = 0;
     $app.appendChild(top(t.name || "زائر", listView));
     var acts = h("div", { class: "act" });
     if (t.phone) { var ph = t.phone.replace(/[^\d]/g, ""); if (/^0\d{9}$/.test(ph)) ph = "966" + ph.slice(1); acts.appendChild(h("a", { class: "wa", href: "https://wa.me/" + ph, target: "_blank", rel: "noopener", text: "واتساب " + t.phone })); acts.appendChild(h("a", { href: "tel:" + t.phone.replace(/[^\d+]/g, ""), text: "📞 اتصال" })); }
@@ -53,5 +53,13 @@
       }).catch(function (er) { alert(er.message); });
     });
   }
-  AUTH.restore().then(function (ok) { if (!ok) { location.href = "gate.html"; return; } listView(); });
+  window.ALF_INBOX_OPEN = function (t) { convView(t); };
+  // فتح محادثة مباشرة من الإشعار: inbox.html?t=رقم_المحادثة
+  function openFromLink() {
+    var id = new URLSearchParams(location.search).get("t");
+    if (!id || !/^[\w-]{8,60}$/.test(id)) return listView();
+    try { history.replaceState(null, "", "inbox.html"); } catch (e) {}
+    AUTH.api("/rest/v1/chat_threads?select=*&id=eq." + encodeURIComponent(id)).then(function (r) { if (r && r[0]) convView(r[0]); else listView(); }).catch(listView);
+  }
+  AUTH.restore().then(function (ok) { if (!ok) { location.href = "gate.html"; return; } openFromLink(); });
 })();

@@ -61,6 +61,9 @@ manifest.webmanifest و sw.js و icons/ (التطبيق)، assets/ (الشعار
    العملاء: تبويب «👥 العملاء» في لوحة الإدارة (admin.html). في الموقع يظهر الشعار والاسم بس، كل عميل مرة واحدة، ومن غير روابط.
    الجوال والإيميل والمدينة والملاحظات في جدول client_info الخاص بحسابك بس: يتعمل لوحده من supabase/migrations/002_client_info.sql لو مفتاح SUPABASE_DB_URL موجود، أو شغّل supabase-clients.sql في SQL Editor.
    المواقع والتطبيقات: تبويب «🌐 المواقع والتطبيقات» (لوجو، اسم، وصف، رابط). تظهر في قسم «مواقع وتطبيقات من تصميمنا» والضغط على اللوجو يفتح الرابط.
+   إشعارات المحادثة: في البوابة والمشاريع والمحادثات والزوار ولوحة الإدارة، أول ما زائر يكتب في «تحدث مع موظف» يظهر شريط فوق باسمه ورسالته مع صوت، والضغط عليه يفتح المحادثة.
+   والتطبيق مقفول (Web Push): ضيف في GitHub Secrets: SUPABASE_DB_URL و SUPABASE_ACCESS_TOKEN (من supabase.com/dashboard/account/tokens)، وشغّل Actions ← Supabase tables.
+   الخطوة دي بتنشر دالة supabase/functions/chat-push وبتعمل مفاتيحها لوحدها. بعدها افتح البوابة من Chrome أو من الشاشة الرئيسية في الآيفون ودوس «سماح».
 5) إسلاميات: مواقيت الصلاة (Aladhan)، المصحف بصفحات المدينة مع التلاوة (AlQuran Cloud)، أدعية.
 6) استعادة كلمة المرور: من زر "نسيت كلمة المرور؟" في صفحة الدخول. في Supabase: Authentication ثم URL Configuration،
    ضع Site URL = https://alfayz-co.github.io/media/gate.html وأضف نفس الرابط وadmin.html في Redirect URLs.

@@ -1,0 +1,4 @@
+project_id = "alfayz-media"
+
+[functions.chat-push]
+verify_jwt = false

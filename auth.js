@@ -11,7 +11,7 @@
       .then(function (r) { return r.json().then(function (j) { if (!r.ok || !j.access_token) throw new Error(r.status === 400 ? "اسم المستخدم أو كلمة المرور غير صحيحة." : "تعذر تسجيل الدخول."); return j; }); });
   }
   function login(email, pass, remember) {
-    return tok("password", { email: email, password: pass }).then(function (j) { sess = { access: j.access_token, refresh: j.refresh_token }; save(remember); return j.user; });
+    return tok("password", { email: email, password: pass }).then(function (j) { sess = { access: j.access_token, refresh: j.refresh_token }; save(remember); restoring = Promise.resolve(true); try { document.dispatchEvent(new Event("alf-login")); } catch (e) {} return j.user; });
   }
   function refresh() {
     if (!sess || !sess.refresh) return Promise.reject(new Error("انتهت الجلسة."));
@@ -19,10 +19,13 @@
     return tok("refresh_token", { refresh_token: sess.refresh }).then(function (j) { sess = { access: j.access_token, refresh: j.refresh_token }; save(remembered); });
   }
   // يرجع true إن كانت هناك جلسة صالحة
+  var restoring = null;
   function restore() {
-    sess = load(); if (!sess) return Promise.resolve(false);
-    return api("/auth/v1/user").then(function () { return true; }).catch(function () { clear(); return false; });
+    sess = load(); if (!sess) return (restoring = Promise.resolve(false));
+    return (restoring = api("/auth/v1/user").then(function () { return true; }).catch(function () { clear(); return false; }));
   }
+  // لسكربتات مشتركة (زي الإشعارات): تستنى استعادة الجلسة اللي الصفحة عملتها بدل ما تعمل طلب تاني
+  function ready() { return restoring || restore(); }
   function api(path, opt, retry) {
     opt = opt || {};
     if (!sess) return Promise.reject(new Error("سجّل الدخول أولاً."));
@@ -48,7 +51,7 @@
     }).catch(function () { return ""; });
   }
   function removeFile(path) { return api("/storage/v1/object/private/" + path, { method: "DELETE" }).catch(function () {}); }
-  function logout() { clear(); }
+  function logout() { clear(); restoring = Promise.resolve(false); }
   // ----- استعادة كلمة المرور -----
   function recover(email) {
     return fetch(URL_ + "/auth/v1/recover?redirect_to=" + encodeURIComponent(location.origin + location.pathname), { method: "POST", headers: { apikey: KEY, "Content-Type": "application/json" }, body: JSON.stringify({ email: email }) })
@@ -89,7 +92,7 @@
     };
     host.appendChild(l);
   }
-  window.AUTH = { login: login, restore: restore, api: api, upload: upload, signed: signed, removeFile: removeFile, logout: logout, recover: recover, handleRecovery: handleRecovery, addForgot: addForgot, URL: URL_ };
+  window.AUTH = { login: login, restore: restore, ready: ready, api: api, upload: upload, signed: signed, removeFile: removeFile, logout: logout, recover: recover, handleRecovery: handleRecovery, addForgot: addForgot, URL: URL_ };
   document.addEventListener("DOMContentLoaded", function () {
     handleRecovery();
     var lb = document.getElementById("loginBox"), em = document.getElementById("email"), lm = document.getElementById("loginMsg");
