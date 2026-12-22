@@ -491,3 +491,14 @@ nav a.on::after{content:"";position:absolute;inset:auto 0 -6px 0;height:2px;bord
  #svcGrid .svc p{font-size:calc(11.5px*var(--fs,1));line-height:1.5}
  #svcGrid .svc .more{font-size:calc(12px*var(--fs,1));margin-top:6px}
 }
+
+/* ===== المواقع والتطبيقات في الشريط وجوه الخدمات ===== */
+a.item.appi{display:block;text-decoration:none}
+.ph.aph{background:radial-gradient(circle at 50% 40%,#2a2013,#0d0c0b 78%)}
+.ph.aph img{width:58%;height:70%;object-fit:contain;transition:transform .4s}
+.item.appi:hover .ph.aph img{transform:scale(1.06)}
+.ph.aph .aini{font-size:calc(46px*var(--fs,1));font-weight:900;color:var(--ac2);opacity:1}
+.abadge{position:absolute;top:10px;inset-inline-start:10px;font-style:normal;font-size:calc(12px*var(--fs,1));font-weight:800;padding:4px 10px;border-radius:999px;color:#fff;box-shadow:0 4px 12px rgba(0,0,0,.35)}
+.abadge.web{background:#1f6feb}.abadge.app{background:#2ea043}
+.item.appi .cap small{color:var(--ac2);font-weight:700}
+.item.appi .cap{gap:8px}.item.appi .cap b{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.item.appi .cap small{white-space:nowrap;flex-shrink:0}

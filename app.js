@@ -200,8 +200,36 @@
     }
     return d;
   }
+  // ---------- المواقع والتطبيقات كعناصر في الشريط وجوه الخدمات ----------
+  function appItems() {
+    return (Array.isArray(C.apps) ? C.apps : []).filter(function (a) { return a && typeof a.name === "string" && a.name.trim() && /^https:\/\//i.test(a.url || ""); })
+      .map(function (a) { var k = a.kind === "app" ? "app" : "web"; return { _app: true, kind: k, title: a.name.trim(), cat: k === "app" ? "📱 تطبيق" : "🌐 موقع", url: a.url, logo: a.logo || "", text: a.text || "" }; });
+  }
+  var APP_ITEMS = appItems();
+  function appsOfService(title) { var k = ALF.appKind(title); return k ? APP_ITEMS.filter(function (a) { return a.kind === k; }) : []; }
+  function appCard(w, opt) {
+    var a = el("a", "item appi"); a.href = w.url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.draggable = false;
+    a.setAttribute("aria-label", (w.kind === "app" ? "تحميل تطبيق " : "فتح موقع ") + w.title);
+    if (opt.clone) { a.tabIndex = -1; a.setAttribute("aria-hidden", "true"); }
+    var d = el("div", "ph aph");
+    if (w.logo && safePath(w.logo)) { var im = new Image(); im.src = w.logo; im.alt = w.title; im.draggable = false; if (!opt.eager) im.loading = "lazy"; d.appendChild(im); }
+    else d.appendChild(el("span", "aini", w.title.charAt(0)));
+    d.appendChild(el("i", "abadge " + w.kind, w.cat));
+    a.appendChild(d);
+    var cap = el("div", "cap"); cap.appendChild(el("b", "", w.title)); cap.appendChild(el("small", "", w.kind === "app" ? "اضغط للتحميل ↗" : "اضغط لفتح الموقع ↗")); a.appendChild(cap);
+    return a;
+  }
+  // تطبيق أو موقع بعد كل 3 أعمال في الشريط
+  function mixApps(works, apps) {
+    if (!apps.length) return works; if (!works.length) return apps.slice();
+    var out = [], j = 0;
+    works.forEach(function (w, i) { out.push(w); if ((i + 1) % 3 === 0 && j < apps.length) out.push(apps[j++]); });
+    while (j < apps.length) out.push(apps[j++]);
+    return out;
+  }
   function card(w, idx, opt) {
     opt = opt || {};
+    if (w._app) return appCard(w, opt);
     var b = el("button", "item"); b.type = "button";
     if (opt.clone) { b.tabIndex = -1; b.setAttribute("aria-hidden", "true"); }
     b.appendChild(media(w, idx, opt.eager));
@@ -344,10 +372,8 @@
     C.services.forEach(function (s) {
       var o = el("option", "", s.title); o.value = s.title; sel.appendChild(o);
       var ak = ALF.appKind(s.title), a = el("a", "svc"), more = "شاهد الأعمال ←";
-      if (ak && appsBy[ak]) {
-        a.href = "#apps";
-        a.addEventListener("click", function () { setAppFilter(appsBy.web && appsBy.app ? ak : ""); });
-      } else if (ak) { a.href = "#contact"; more = "اطلب الخدمة ←"; a.addEventListener("click", function () { sel.value = s.title; }); }
+      if (ak && appsBy[ak]) a.href = "works.html?cat=" + encodeURIComponent(s.title); // جوه الخدمة: المواقع بس أو التطبيقات بس
+      else if (ak) { a.href = "#contact"; more = "اطلب الخدمة ←"; a.addEventListener("click", function () { sel.value = s.title; }); }
       else a.href = "works.html?cat=" + encodeURIComponent(s.title);
       a.appendChild(svcMedia(s));
       a.appendChild(el("div", "ic", s.icon)); a.appendChild(el("h3", "", s.title)); a.appendChild(el("p", "", s.text)); a.appendChild(el("span", "more", more));
@@ -428,7 +454,7 @@
       }
     });
 
-    loadWorks().then(initStrip);
+    loadWorks().then(function (ws) { initStrip(mixApps(ws, APP_ITEMS)); });
     initHeroVideo();
     initForm();
   }
@@ -559,8 +585,8 @@
     var tabs = $("#svcTabs");
     function drawTabs() {
       tabs.textContent = "";
-      [{ title: "الكل", icon: "✨" }].concat(C.services.filter(function (x) { return !ALF.appKind(x.title); })).forEach(function (s) {
-        var n = all.filter(function (w) { return s.title === "الكل" || w.cat === s.title; }).length;
+      [{ title: "الكل", icon: "✨" }].concat(C.services.filter(function (x) { return !ALF.appKind(x.title) || appsOfService(x.title).length; })).forEach(function (s) {
+        var n = s.title === "الكل" ? all.length + APP_ITEMS.length : ALF.appKind(s.title) ? appsOfService(s.title).length : all.filter(function (w) { return w.cat === s.title; }).length;
         var b = el("button", "tab" + (cur === s.title ? " on" : "")); b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", cur === s.title);
         b.appendChild(el("span", "ic", s.icon)); b.appendChild(el("span", "", s.title)); b.appendChild(el("small", "", String(n)));
         b.addEventListener("click", function () {
@@ -575,7 +601,7 @@
       if (on && tabs.scrollWidth > tabs.clientWidth) tabs.scrollLeft += on.getBoundingClientRect().left + on.offsetWidth / 2 - (tabs.getBoundingClientRect().left + tabs.clientWidth / 2);
     }
     function drawGrid() {
-      var list = all.filter(function (w) { return cur === "الكل" || w.cat === cur; });
+      var list = cur === "الكل" ? all.concat(APP_ITEMS) : ALF.appKind(cur) ? appsOfService(cur) : all.filter(function (w) { return w.cat === cur; });
       var g = $("#wGrid"); g.textContent = "";
       $("#empty").hidden = list.length > 0;
       list.forEach(function (w, i) { g.appendChild(card(w, i)); });

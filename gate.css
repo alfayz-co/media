@@ -31,3 +31,5 @@
 .tile.t5{border-color:rgba(190,120,255,.4);background:linear-gradient(135deg,rgba(190,120,255,.10),var(--bg2))}
 .bdg{min-width:24px;height:24px;border-radius:99px;background:#ff5a4a;color:#fff;font-size:13px;font-weight:800;display:grid;place-items:center;padding:0 7px;animation:glow 2s infinite}
 .bdg[hidden]{display:none}
+
+.g-site{display:block;text-align:center;margin-top:-2px}
