@@ -23,11 +23,22 @@
       '<polygon class="sh t1" points="80,50 100,86 60,86" fill="' + O + '"/><circle class="sh t2" cx="150" cy="40" r="16" fill="' + G + '"/><rect class="sh t3" x="200" y="86" width="32" height="32" rx="5" fill="' + O + '"/>'),
     home: svg('<path d="M70 124V70l80-48 80 48v54z" fill="none" stroke="' + G + '" stroke-width="4" stroke-linejoin="round" stroke-dasharray="520" class="hs"/><rect class="wn" x="96" y="84" width="30" height="24" rx="3" fill="' + G + '"/><rect class="wn w2" x="174" y="84" width="30" height="24" rx="3" fill="' + G + '"/><rect x="136" y="90" width="28" height="34" rx="3" fill="' + O + '"/>' +
       '<g class="dn"><circle cx="150" cy="22" r="7" fill="' + W + '"/><path d="M143 18l-9-4M157 18l9-4M143 26l-9 4M157 26l9 4" stroke="' + W + '" stroke-width="2"/></g>'),
+    web: svg('<rect x="40" y="16" width="220" height="118" rx="10" fill="#1d1915" stroke="' + G + '" stroke-width="3"/><path d="M40 36h220" stroke="' + G + '" stroke-width="2"/><circle cx="54" cy="26" r="4" fill="#e63946"/><circle cx="68" cy="26" r="4" fill="' + G + '"/><circle cx="82" cy="26" r="4" fill="' + O + '"/>' +
+      '<rect class="wb b1" x="56" y="48" width="110" height="14" rx="3" fill="' + G + '"/><rect class="wb b2" x="56" y="70" width="80" height="8" rx="3" fill="' + O + '"/><rect class="wb b3" x="56" y="84" width="96" height="8" rx="3" fill="' + O + '" opacity=".7"/>' +
+      '<rect class="wb b4" x="56" y="104" width="44" height="16" rx="8" fill="' + G + '"/><rect class="wb b5" x="180" y="48" width="64" height="72" rx="6" fill="' + O + '" opacity=".85"/>' +
+      '<g class="cur"><path d="M0 0l0 18 5-5 4 9 4-2-4-9 7 0z" fill="' + W + '" stroke="' + D + '" stroke-width="1.5"/></g>'),
+    app: svg('<rect x="112" y="8" width="76" height="136" rx="14" fill="#1d1915" stroke="' + G + '" stroke-width="3"/><rect x="138" y="14" width="24" height="5" rx="2.5" fill="' + G + '"/>' +
+      [[124, 30], [152, 30], [124, 58], [152, 58], [124, 86], [152, 86]].map(function (p, i) { return '<rect class="ai a' + i + '" x="' + p[0] + '" y="' + p[1] + '" width="22" height="22" rx="6" fill="' + (i % 2 ? O : G) + '"/>'; }).join("") +
+      '<rect x="124" y="118" width="52" height="14" rx="7" fill="' + G + '" opacity=".35"/><rect class="ld" x="124" y="118" width="52" height="14" rx="7" fill="' + G + '"/>' +
+      '<g class="dl"><circle cx="232" cy="70" r="20" fill="' + O + '"/><path d="M232 58v20M224 70l8 8 8-8M222 84h20" stroke="' + D + '" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>' +
+      '<g class="bob"><circle cx="66" cy="60" r="18" fill="none" stroke="' + G + '" stroke-width="3"/><path d="M58 60l6 6 11-12" stroke="' + G + '" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>'),
     cam: svg('<circle cx="150" cy="75" r="46" fill="#1d1915" stroke="' + G + '" stroke-width="4"/><g class="ap"><path d="M150 75L150 33M150 75L186 54M150 75L186 96M150 75L150 117M150 75L114 96M150 75L114 54" stroke="' + O + '" stroke-width="12" stroke-linecap="round"/></g><circle cx="150" cy="75" r="12" fill="' + D + '"/>' +
       '<circle class="rc" cx="40" cy="26" r="6" fill="#e63946"/><text x="54" y="31" fill="' + W + '" font-size="14" font-family="sans-serif" font-weight="700">REC</text>')
   };
   function pick(t, i) {
     t = String(t || "");
+    var ak = window.ALF && window.ALF.appKind ? window.ALF.appKind(t) : "";
+    if (ak) return ak;
     if (/برنامج|برامج|بودكاست|podcast|حلق/i.test(t)) return "mic";
     if (/إعلان|اعلان|ad/i.test(t)) return "ads";
     if (/تسويق|إسبونسر|اسبونسر|رعاي|sponsor/i.test(t)) return "mkt";

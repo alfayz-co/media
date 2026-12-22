@@ -45,5 +45,41 @@
       .catch(function () { return {}; });
     return Promise.race([f, timeout]);
   }
-  window.ALF = { merge: merge, getPath: getPath, setPath: setPath, delPath: delPath, loadSettings: loadSettings, isObj: isObj, detect: detect, ytId: ytId };
+
+  // ---- خدمتا تصميم المواقع والتطبيقات + العملاء بدون تكرار ----
+  var APP_SVCS = [
+    { icon: "🌐", title: "تصميم المواقع الإلكترونية", text: "مواقع سريعة وأنيقة تعمل على الجوال والكمبيوتر، مع لوحة تحكم سهلة لإدارة المحتوى." },
+    { icon: "📱", title: "تصميم التطبيقات", text: "تطبيقات جوال وتطبيقات ويب بتصميم عصري وتجربة استخدام سهلة، جاهزة للنشر والتحميل." }
+  ];
+  // نوع الخدمة من اسمها: web = مواقع، app = تطبيقات، وإلا ""
+  function appKind(t) {
+    t = String(t || "");
+    if (/تطبيق|ابلكيشن|أبلكيشن|application|\bapps?\b/i.test(t)) return "app";
+    if (/مواقع|موقع إلكتروني|موقع الكتروني|website|web/i.test(t)) return "web";
+    return "";
+  }
+  // لو الخدمات محفوظة من لوحة الإدارة قبل التحديث، تُضاف الخدمتان مرة واحدة (بعد أول حفظ للخدمات يُحترم اختياره)
+  function withAppSvcs(M, raw) {
+    raw = raw || {};
+    if (raw.appsSvc || !Array.isArray(M.services)) return M;
+    var have = {}; M.services.forEach(function (s) { var k = appKind(s && s.title); if (k) have[k] = 1; });
+    var add = APP_SVCS.filter(function (s) { return !have[appKind(s.title)]; });
+    if (add.length) M.services = M.services.concat(add);
+    return M;
+  }
+  function normName(n) {
+    return String(n || "").trim().replace(/\s+/g, " ").replace(/ـ/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").toLowerCase();
+  }
+  // عميل واحد لكل اسم: الأول بالترتيب، وإن لم يكن له شعار يؤخذ شعار أي نسخة مكررة
+  function uniqClients(list) {
+    var out = [], at = {};
+    (list || []).forEach(function (c) {
+      if (!c || typeof c.name !== "string" || !c.name.trim()) return;
+      var k = normName(c.name);
+      if (at[k] == null) { at[k] = out.length; out.push({ id: c.id || "", name: c.name.trim(), logo: c.logo || "" }); }
+      else if (!out[at[k]].logo && c.logo) out[at[k]].logo = c.logo;
+    });
+    return out;
+  }
+  window.ALF = { APP_SVCS: APP_SVCS, appKind: appKind, withAppSvcs: withAppSvcs, normName: normName, uniqClients: uniqClients, merge: merge, getPath: getPath, setPath: setPath, delPath: delPath, loadSettings: loadSettings, isObj: isObj, detect: detect, ytId: ytId };
 })();

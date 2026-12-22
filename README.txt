@@ -58,6 +58,9 @@ manifest.webmanifest و sw.js و icons/ (التطبيق)، assets/ (الشعار
    بيانات البنك والآيبان: من زر الترس داخل المشاريع. القوالب تتحفظ تلقائياً على آخر صيغة كتبتها.
    نوتة التذكير: زر «📝 النوتة» فوق في المشاريع (تذكير لمشروع أو لشغل جديد، بتاريخ اختياري). شغّل ملف supabase-notes.sql مرة واحدة في Supabase أولاً،
    أو خليه يتعمل لوحده: ضيف secret اسمه SUPABASE_DB_URL في GitHub (شوف أول الملف .github/workflows/supabase.yml). أي ملف SQL جديد يتحط في supabase/migrations يتشغّل مرة واحدة بس.
+   العملاء: تبويب «👥 العملاء» في لوحة الإدارة (admin.html). في الموقع يظهر الشعار والاسم بس، كل عميل مرة واحدة، ومن غير روابط.
+   الجوال والإيميل والمدينة والملاحظات في جدول client_info الخاص بحسابك بس: يتعمل لوحده من supabase/migrations/002_client_info.sql لو مفتاح SUPABASE_DB_URL موجود، أو شغّل supabase-clients.sql في SQL Editor.
+   المواقع والتطبيقات: تبويب «🌐 المواقع والتطبيقات» (لوجو، اسم، وصف، رابط). تظهر في قسم «مواقع وتطبيقات من تصميمنا» والضغط على اللوجو يفتح الرابط.
 5) إسلاميات: مواقيت الصلاة (Aladhan)، المصحف بصفحات المدينة مع التلاوة (AlQuran Cloud)، أدعية.
 6) استعادة كلمة المرور: من زر "نسيت كلمة المرور؟" في صفحة الدخول. في Supabase: Authentication ثم URL Configuration،
    ضع Site URL = https://alfayz-co.github.io/media/gate.html وأضف نفس الرابط وadmin.html في Redirect URLs.

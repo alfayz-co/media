@@ -281,26 +281,95 @@
     return box;
   }
   function initHome() {
-    // بطاقات الخدمات (كل بطاقة تفتح صفحة الأعمال على هذه الخدمة)
+    // معرض المواقع والتطبيقات (site_settings.data.apps): الضغط على الشعار يفتح الرابط
+    var APPS = (Array.isArray(C.apps) ? C.apps : []).filter(function (a) { return a && typeof a.name === "string" && a.name.trim() && /^https:\/\//i.test(a.url || ""); });
+    var appsBy = { web: APPS.filter(function (a) { return a.kind !== "app"; }).length, app: APPS.filter(function (a) { return a.kind === "app"; }).length };
+    var setAppFilter = function () {};
+    (function () {
+      var sec = $("#apps"), grid = $("#appGrid"), flt = $("#appFlt");
+      if (!sec || !grid || !APPS.length) return;
+      var cards = [];
+      APPS.forEach(function (a) {
+        var kind = a.kind === "app" ? "app" : "web", c = el("article", "app-c"); c.dataset.kind = kind;
+        var lg = el("a", "app-lg"); lg.href = a.url; lg.target = "_blank"; lg.rel = "noopener noreferrer";
+        lg.setAttribute("aria-label", (kind === "app" ? "تحميل تطبيق " : "فتح موقع ") + a.name.trim());
+        if (a.logo && safePath(a.logo)) { var im = new Image(); im.src = a.logo; im.alt = a.name.trim(); im.loading = "lazy"; im.draggable = false; lg.appendChild(im); }
+        else lg.appendChild(el("span", "cl-ini", a.name.trim().charAt(0)));
+        c.appendChild(lg);
+        var h = el("div", "app-hint"); h.appendChild(el("i", "", "↑")); h.appendChild(el("span", "", kind === "app" ? "اضغط على اللوجو لتحميل التطبيق" : "اضغط على اللوجو لفتح الموقع"));
+        c.appendChild(h);
+        c.appendChild(el("h3", "", a.name.trim()));
+        if (a.text) c.appendChild(el("p", "", a.text));
+        c.appendChild(el("span", "tg", kind === "app" ? "تطبيق" : "موقع إلكتروني"));
+        grid.appendChild(c); cards.push(c);
+      });
+      var btns = [];
+      setAppFilter = function (k) {
+        cards.forEach(function (c) { c.hidden = !!k && c.dataset.kind !== k; });
+        btns.forEach(function (b) { b.classList.toggle("on", b.dataset.k === (k || "")); });
+      };
+      if (appsBy.web && appsBy.app) {
+        [["", "الكل"], ["web", "المواقع"], ["app", "التطبيقات"]].forEach(function (x) {
+          var b = el("button", x[0] ? "" : "on", x[1]); b.type = "button"; b.dataset.k = x[0];
+          b.addEventListener("click", function () { setAppFilter(x[0]); }); flt.appendChild(b); btns.push(b);
+        });
+        flt.hidden = false;
+      }
+      sec.hidden = false;
+    })();
+
+    // بطاقات الخدمات (كل بطاقة تفتح صفحة الأعمال على هذه الخدمة، وخدمتا المواقع والتطبيقات تفتحان معرضهما)
     var sel = $("#svcSelect");
     C.services.forEach(function (s) {
       var o = el("option", "", s.title); o.value = s.title; sel.appendChild(o);
-      var a = el("a", "svc"); a.href = "works.html?cat=" + encodeURIComponent(s.title);
+      var ak = ALF.appKind(s.title), a = el("a", "svc"), more = "شاهد الأعمال ←";
+      if (ak && appsBy[ak]) {
+        a.href = "#apps";
+        a.addEventListener("click", function () { setAppFilter(appsBy.web && appsBy.app ? ak : ""); });
+      } else if (ak) { a.href = "#contact"; more = "اطلب الخدمة ←"; a.addEventListener("click", function () { sel.value = s.title; }); }
+      else a.href = "works.html?cat=" + encodeURIComponent(s.title);
       a.appendChild(svcMedia(s));
-      a.appendChild(el("div", "ic", s.icon)); a.appendChild(el("h3", "", s.title)); a.appendChild(el("p", "", s.text)); a.appendChild(el("span", "more", "شاهد الأعمال ←"));
+      a.appendChild(el("div", "ic", s.icon)); a.appendChild(el("h3", "", s.title)); a.appendChild(el("p", "", s.text)); a.appendChild(el("span", "more", more));
       $("#svcGrid").appendChild(a);
     });
     var oo = el("option", "", "أخرى"); oo.value = "أخرى"; sel.appendChild(oo);
 
-    // عملاؤنا: أسماء فقط من إعدادات الموقع (تُدار من مشاريعي)
+    // عملاؤنا: شعار واسم فقط، كل عميل مرة واحدة، والضغط عليه لا يفتح شيئاً
     (function () {
-      var list = (C.clients || []).filter(function (c) { return c && typeof c.name === "string" && c.name.trim(); });
-      var sec = $("#clients"), tr = $("#clTrack");
+      var list = ALF.uniqClients(C.clients);
+      var sec = $("#clients"), tr = $("#clTrack"), vp = tr && tr.parentNode;
       if (!sec || !tr || !list.length) return;
-      var rep = list.length < 5 ? 1 : 2;
-      for (var r = 0; r < rep; r++) list.forEach(function (c) { tr.appendChild(el("span", "cl-i", c.name.trim())); });
-      if (rep === 1) tr.className += " st";
+      tr.textContent = "";
+      list.forEach(function (c, i) {
+        var it = el("div", "cl-i"); it.style.setProperty("--i", i);
+        var lg = el("div", "cl-lg");
+        if (c.logo && safePath(c.logo)) { var im = new Image(); im.src = c.logo; im.alt = ""; im.loading = "lazy"; im.draggable = false; lg.appendChild(im); }
+        else lg.appendChild(el("span", "cl-ini", c.name.charAt(0)));
+        it.appendChild(lg); it.appendChild(el("span", "cl-nm", c.name));
+        tr.appendChild(it);
+      });
       sec.hidden = false;
+      // حركة ذهاب وإياب بطيئة فقط لو العملاء أعرض من الشاشة (بدون تكرار أي عميل)
+      var dir = -1, pause = 0, hold = false, pos = -1;
+      function ov() { var o = tr.scrollWidth > vp.clientWidth + 4; vp.classList.toggle("ov", o); return o; }
+      ["pointerenter", "touchstart"].forEach(function (ev) { vp.addEventListener(ev, function () { hold = true; }, { passive: true }); });
+      ["pointerleave", "touchend"].forEach(function (ev) { vp.addEventListener(ev, function () { hold = false; pause = performance.now() + 1500; pos = -1; }, { passive: true }); });
+      ov(); window.addEventListener("resize", ov);
+      if (reduced) return;
+      var lt = 0;
+      (function step(t) {
+        var dt = lt ? Math.min(64, t - lt) : 16; lt = t;
+        if (ov() && !hold && t > pause) {
+          var max = vp.scrollWidth - vp.clientWidth;
+          if (pos < 0) pos = vp.scrollLeft;
+          pos += dir * 30 * dt / 1000;
+          if (pos <= 0) { pos = 0; dir = 1; pause = t + 1800; }
+          else if (pos >= max) { pos = max; dir = -1; pause = t + 1800; }
+          vp.scrollLeft = pos;
+        }
+        requestAnimationFrame(step);
+      })(0);
+      vp.scrollLeft = vp.scrollWidth; // البداية من أول عميل (يمين)
     })();
 
     // الأرقام: من config.js إن وُجدت، وتعدّ من 0
@@ -469,7 +538,7 @@
     var tabs = $("#svcTabs");
     function drawTabs() {
       tabs.textContent = "";
-      [{ title: "الكل", icon: "✨" }].concat(C.services).forEach(function (s) {
+      [{ title: "الكل", icon: "✨" }].concat(C.services.filter(function (x) { return !ALF.appKind(x.title); })).forEach(function (s) {
         var n = all.filter(function (w) { return s.title === "الكل" || w.cat === s.title; }).length;
         var b = el("button", "tab" + (cur === s.title ? " on" : "")); b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", cur === s.title);
         b.appendChild(el("span", "ic", s.icon)); b.appendChild(el("span", "", s.title)); b.appendChild(el("small", "", String(n)));
@@ -549,5 +618,5 @@
   else if (PAGE === "works") initWorks();
   else if (PAGE === "offers") initOffers();
   }
-  ALF.loadSettings(C).then(function (o) { C = ALF.merge(C, o); main(); });
+  ALF.loadSettings(C).then(function (o) { C = ALF.withAppSvcs(ALF.merge(C, o), o); main(); });
 })();

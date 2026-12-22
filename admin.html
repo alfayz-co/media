@@ -34,6 +34,8 @@
         <button class="t" data-tab="home" type="button">🏠 الرئيسية</button>
         <button class="t" data-tab="pages" type="button">📄 الصفحات</button>
         <button class="t" data-tab="services" type="button">🛠 الخدمات</button>
+        <button class="t" data-tab="clients" type="button">👥 العملاء</button>
+        <button class="t" data-tab="apps" type="button">🌐 المواقع والتطبيقات</button>
         <button class="t" data-tab="brand" type="button">🎨 الهوية والمظهر</button>
         <button class="t" data-tab="contact" type="button">☎ التواصل</button>
         <button class="t" data-tab="chat" type="button">💬 الشات</button>
@@ -99,6 +101,36 @@
       <p class="hint">أضف أو عدّل أو احذف الخدمات. اسم الخدمة هو قسم الأعمال: إذا غيّرته تُنقل أعماله تلقائياً للاسم الجديد.</p>
       <div class="fields" id="f-services"></div>
       <button class="btn" data-save="services" type="button">حفظ التغييرات</button>
+    </section>
+    <section id="tab-clients" class="panel" hidden>
+      <h2>إضافة عميل</h2>
+      <p class="hint">في الموقع يظهر <b>الشعار والاسم بس</b>، والضغط عليه مش بيفتح حاجة. الجوال والإيميل والمدينة والملاحظات بتتحفظ في جدول خاص مقفول على حسابك أنت بس، والزوار مايقدروش يشوفوها.</p>
+      <p class="hint warn" id="cPrivWarn" hidden></p>
+      <label for="cLogo">شعار العميل (يفضّل PNG شفاف)<input id="cLogo" type="file" accept="image/*"></label>
+      <label for="cName">اسم العميل أو الشركة<input id="cName" maxlength="60"></label>
+      <div class="two">
+        <label for="cPhone">الجوال (خاص)<input id="cPhone" maxlength="30" dir="ltr" inputmode="tel"></label>
+        <label for="cEmail">الإيميل (خاص)<input id="cEmail" maxlength="120" dir="ltr" type="email"></label>
+      </div>
+      <label for="cCity">المدينة (خاص)<input id="cCity" maxlength="60"></label>
+      <label for="cNotes">ملاحظات (خاص)<textarea id="cNotes" rows="3" maxlength="1000"></textarea></label>
+      <button class="btn" id="cAdd" type="button">إضافة العميل</button>
+      <h2>العملاء الحاليين</h2>
+      <p class="hint">اسم العميل مايتكررش: لو فيه اسمين زي بعض بيظهروا مرة واحدة في الموقع. استخدم ↑ ↓ لترتيبهم.</p>
+      <div class="list" id="cList"></div>
+    </section>
+
+    <section id="tab-apps" class="panel" hidden>
+      <h2>إضافة موقع أو تطبيق من تصميمك</h2>
+      <p class="hint">يظهر في قسم «مواقع وتطبيقات من تصميمنا» في الصفحة الرئيسية. لما الزائر يدوس على اللوجو يفتح الموقع أو صفحة تحميل التطبيق في تبويب جديد.</p>
+      <label for="pKind">النوع<select id="pKind"><option value="web">موقع إلكتروني</option><option value="app">تطبيق</option></select></label>
+      <label for="pName">الاسم<input id="pName" maxlength="60"></label>
+      <label for="pText">وصف قصير (اختياري)<textarea id="pText" rows="2" maxlength="160"></textarea></label>
+      <label for="pUrl" id="pUrlL">رابط الموقع (يبدأ بـ https://)<input id="pUrl" dir="ltr" maxlength="500" placeholder="https://..."></label>
+      <label for="pLogo">اللوجو (يفضّل PNG شفاف)<input id="pLogo" type="file" accept="image/*"></label>
+      <button class="btn" id="pAdd" type="button">إضافة</button>
+      <h2>المواقع والتطبيقات الحالية</h2>
+      <div class="list" id="pList"></div>
     </section>
     <section id="tab-brand" class="panel" hidden>
       <h2>الهوية</h2>

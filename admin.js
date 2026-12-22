@@ -223,12 +223,266 @@
       .catch(function (e) { msg(e.message || "فشل الحذف.", true); }).then(function () { busy = false; });
   }
 
+  // ======================= العملاء + المواقع والتطبيقات =======================
+  // الشعار والاسم في site_settings.data.clients (قراءة عامة)، والبيانات الخاصة في جدول client_info المقفول على المالك فقط
+  function readFresh() { return api("/rest/v1/site_settings?select=data&id=eq.main").then(function (r) { return (r[0] && r[0].data) || {}; }); }
+  function siteUpdate(fn) {
+    return readFresh().then(function (d) {
+      return Promise.resolve(fn(d)).then(function () { return persist(d); }).then(function () { RAW = d; M = A.withAppSvcs(A.merge(C0, RAW), RAW); return d; });
+    });
+  }
+  function newId() { try { if (crypto.randomUUID) return crypto.randomUUID(); } catch (e) {} return Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12); }
+  function logoBox(url, name) {
+    var b = el("div", "lg");
+    if (url && String(url).indexOf(PUB) === 0) { var im = el("img"); im.src = url; im.alt = ""; b.appendChild(im); }
+    else b.textContent = String(name || "?").trim().charAt(0);
+    return b;
+  }
+  function logoUsed(d, url) {
+    return [].concat(Array.isArray(d.clients) ? d.clients : [], Array.isArray(d.apps) ? d.apps : []).some(function (x) { return x && x.logo === url; });
+  }
+  // ---- العملاء ----
+  var PRIV = {}, PRIV_OK = true;
+  function privWarn(on) {
+    var w = $("#cPrivWarn"); w.hidden = !on;
+    if (on) w.textContent = "البيانات الخاصة (الجوال والإيميل والمدينة والملاحظات) لسه مش متفعلة، محتاجة جدول client_info في Supabase. لو حطيت مفتاح SUPABASE_DB_URL في GitHub هيتعمل لوحده، أو شغّل ملف supabase-clients.sql في SQL Editor. الشعار والاسم شغالين عادي.";
+  }
+  function loadPriv() {
+    return api("/rest/v1/client_info?select=*").then(function (rows) {
+      PRIV = {}; (Array.isArray(rows) ? rows : []).forEach(function (r) { PRIV[r.id] = r; }); PRIV_OK = true; privWarn(false);
+    }).catch(function (e) { PRIV = {}; PRIV_OK = !/\((404|400)\)/.test(e.message || ""); privWarn(!PRIV_OK); if (PRIV_OK) msg(e.message, true); }).then(drawClients);
+  }
+  function privOf(id) { return (id && PRIV[id]) || {}; }
+  function savePriv(id, name, p) {
+    var any = p.phone || p.email || p.city || p.notes, had = !!PRIV[id];
+    if (!any && !had) return Promise.resolve(true);
+    if (!PRIV_OK) return Promise.resolve(false);
+    var row = { id: id, name: name, phone: p.phone, email: p.email, city: p.city, notes: p.notes, updated_at: new Date().toISOString() };
+    return api("/rest/v1/client_info?on_conflict=id", { method: "POST", json: row, prefer: "resolution=merge-duplicates,return=minimal" })
+      .then(function () { PRIV[id] = row; return true; })
+      .catch(function (e) { if (/\((404|400)\)/.test(e.message || "")) { PRIV_OK = false; privWarn(true); return false; } throw e; });
+  }
+  function delPriv(ids) {
+    ids = ids.filter(function (i) { return i && PRIV[i]; });
+    if (!ids.length || !PRIV_OK) return Promise.resolve();
+    return api("/rest/v1/client_info?id=in.(" + ids.map(function (i) { return '"' + String(i).replace(/[^\w-]/g, "") + '"'; }).join(",") + ")", { method: "DELETE" })
+      .then(function () { ids.forEach(function (i) { delete PRIV[i]; }); }).catch(function () {});
+  }
+  // كل اسم = عميل واحد (المكرر من «مشاريعي» يتجمّع تحت نفس الاسم)
+  function clientGroups(list) {
+    var out = [], at = {};
+    (Array.isArray(list) ? list : []).forEach(function (c, i) {
+      if (!c || typeof c.name !== "string" || !c.name.trim()) return;
+      var k = A.normName(c.name);
+      if (at[k] == null) { at[k] = out.length; out.push({ key: k, idx: [], main: c }); }
+      var g = out[at[k]]; g.idx.push(i);
+      if (!g.main.logo && c.logo) g.logoFrom = c;
+    });
+    out.forEach(function (g) { g.logo = g.main.logo || (g.logoFrom && g.logoFrom.logo) || ""; g.id = g.main.id || ""; });
+    return out;
+  }
+  function privInputs(p) {
+    var f = { phone: el("input"), email: el("input"), city: el("input"), notes: el("textarea") };
+    f.phone.maxLength = 30; f.phone.dir = "ltr"; f.phone.inputMode = "tel"; f.email.maxLength = 120; f.email.dir = "ltr"; f.email.type = "email"; f.city.maxLength = 60; f.notes.rows = 3; f.notes.maxLength = 1000;
+    Object.keys(f).forEach(function (k) { f[k].value = p[k] || ""; });
+    return f;
+  }
+  function privVals(f) { var o = {}; Object.keys(f).forEach(function (k) { o[k] = f[k].value.trim(); }); return o; }
+  function checkPriv(p) { if (p.email && !/.+@.+\..+/.test(p.email)) throw new Error("الإيميل غير صحيح."); }
+  function drawClients() {
+    var box = $("#cList"); box.textContent = "";
+    var gs = clientGroups(RAW.clients);
+    if (!gs.length) { box.appendChild(el("p", "hint", "لا يوجد عملاء بعد.")); return; }
+    gs.forEach(function (g, gi) {
+      var r = el("div", "row"), who = el("div", "who"), d = el("div"), p = privOf(g.id);
+      who.appendChild(logoBox(g.logo, g.main.name));
+      var nm = el("b", "", g.main.name.trim());
+      if (g.main.pid) nm.appendChild(el("span", "badge", "من مشاريعي"));
+      if (g.idx.length > 1) nm.appendChild(el("span", "badge", "مكرر ×" + g.idx.length + " ويظهر مرة واحدة"));
+      d.appendChild(nm);
+      var pv = [p.phone, p.email, p.city].filter(Boolean).join(" · ");
+      d.appendChild(el("small", "pv", pv ? "🔒 " + pv : (g.logo ? "" : "بدون شعار")));
+      who.appendChild(d);
+      var acts = el("div", "acts");
+      acts.appendChild(btn("↑", "mini", function () { if (!busy && gi > 0) moveClient(gi, -1); }));
+      acts.appendChild(btn("↓", "mini", function () { if (!busy && gi < gs.length - 1) moveClient(gi, 1); }));
+      acts.appendChild(btn("تعديل", "edit", function () { if (!busy) editClient(g, r); }));
+      var b = el("button", "del", "حذف"); b.type = "button"; confirmBtn(b, function () { removeClient(g, b); }); acts.appendChild(b);
+      r.appendChild(who); r.appendChild(acts); box.appendChild(r);
+    });
+  }
+  function dupName(d, name, exceptKey) {
+    var k = A.normName(name);
+    return clientGroups(d.clients).some(function (g) { return g.key === k && g.key !== exceptKey; });
+  }
+  function addClient() {
+    if (busy) return;
+    var name = $("#cName").value.trim().replace(/\s+/g, " "), file = $("#cLogo").files[0], pf = { phone: $("#cPhone").value.trim(), email: $("#cEmail").value.trim(), city: $("#cCity").value.trim(), notes: $("#cNotes").value.trim() };
+    if (name.length < 2) return msg("اكتب اسم العميل.", true);
+    try { checkPriv(pf); } catch (e) { return msg(e.message, true); }
+    if (dupName(RAW, name)) return msg("الاسم ده موجود قبل كده: " + name + ". عدّله من القايمة بدل ما تضيفه تاني.", true);
+    var b = $("#cAdd"), id = newId(), logo = ""; lock(b, true); msg("جارٍ الحفظ...");
+    (file ? uploadImage(file, "clients", 600, "image/png").then(function (p) { logo = p; }) : Promise.resolve())
+      .then(function () { return siteUpdate(function (d) { if (dupName(d, name)) throw new Error("الاسم ده موجود قبل كده: " + name); d.clients = (Array.isArray(d.clients) ? d.clients : []).concat([{ id: id, name: name, logo: logo }]); }); })
+      .then(function () { return savePriv(id, name, pf); })
+      .then(function (ok) {
+        drawClients();
+        ["#cName", "#cLogo"].forEach(function (s) { $(s).value = ""; });
+        if (ok) { ["#cPhone", "#cEmail", "#cCity", "#cNotes"].forEach(function (s) { $(s).value = ""; }); msg("تمت إضافة العميل ويظهر في الموقع (الشعار والاسم بس)."); }
+        else msg("الشعار والاسم اتحفظوا، لكن البيانات الخاصة ماتحفظتش لأن جدول client_info لسه مش موجود. سيبتها مكتوبة في الخانات.", true);
+      })
+      .catch(function (e) { if (logo) removeObj(logo); msg(e.message || "فشل الحفظ.", true); }).then(function () { lock(b, false); });
+  }
+  function editClient(g, row) {
+    row.textContent = ""; row.className = "row editing";
+    var ef = el("div", "ef"), t = el("input"), lf = el("input"), pf = privInputs(privOf(g.id)), rmLogo = false;
+    t.maxLength = 60; t.value = g.main.name.trim(); lf.type = "file"; lf.accept = "image/*";
+    var iw = el("div", "imgf"), lb = logoBox(g.logo, g.main.name); iw.appendChild(lb); iw.appendChild(lf);
+    if (g.logo) iw.appendChild(btn("إزالة الشعار", "mini", function () { rmLogo = true; lf.value = ""; lb.textContent = t.value.trim().charAt(0); }));
+    ef.appendChild(field("اسم العميل", t)); var lw = el("div"); lw.appendChild(el("b", "", "الشعار")); lw.appendChild(iw); ef.appendChild(lw);
+    ef.appendChild(field("الجوال (خاص)", pf.phone)); ef.appendChild(field("الإيميل (خاص)", pf.email)); ef.appendChild(field("المدينة (خاص)", pf.city)); ef.appendChild(field("ملاحظات (خاص)", pf.notes));
+    var acts = el("div", "acts");
+    var save = btn("حفظ", "btn small", function () {
+      if (busy) return;
+      var name = t.value.trim().replace(/\s+/g, " "), pv = privVals(pf), file = lf.files[0], newLogo = null, oldLogo = g.logo, id = g.id || newId();
+      if (name.length < 2) return msg("اكتب اسم العميل.", true);
+      try { checkPriv(pv); } catch (e) { return msg(e.message, true); }
+      if (dupName(RAW, name, g.key)) return msg("الاسم ده موجود قبل كده: " + name, true);
+      lock(save, true); msg("جارٍ الحفظ...");
+      (file ? uploadImage(file, "clients", 600, "image/png").then(function (p) { newLogo = p; }) : Promise.resolve())
+        .then(function () {
+          return siteUpdate(function (d) {
+            if (dupName(d, name, g.key)) throw new Error("الاسم ده موجود قبل كده: " + name);
+            var list = Array.isArray(d.clients) ? d.clients : [], first = true;
+            list.forEach(function (c) {
+              if (!c || A.normName(c.name) !== g.key) return;
+              c.name = name;
+              if (newLogo) c.logo = newLogo; else if (rmLogo) delete c.logo; else if (!c.logo && oldLogo) c.logo = oldLogo;
+              if (first) { if (!c.id) c.id = id; else id = c.id; first = false; }
+            });
+            d.clients = list;
+          });
+        })
+        .then(function () { return savePriv(id, name, pv); })
+        .then(function (ok) {
+          if ((newLogo || rmLogo) && oldLogo && !logoUsed(RAW, oldLogo)) removeObj(oldLogo);
+          drawClients(); msg(ok ? "تم حفظ التعديل." : "الاسم والشعار اتحفظوا، لكن البيانات الخاصة ماتحفظتش لأن جدول client_info لسه مش موجود.", !ok);
+        })
+        .catch(function (e) { if (newLogo) removeObj(newLogo); msg(e.message || "فشل الحفظ.", true); }).then(function () { lock(save, false); });
+    });
+    acts.appendChild(save); acts.appendChild(btn("إلغاء", "edit", drawClients));
+    ef.appendChild(acts); row.appendChild(ef);
+  }
+  function removeClient(g, b) {
+    lock(b, true); msg("جارٍ الحذف...");
+    var ids = [], logos = [];
+    siteUpdate(function (d) {
+      var list = Array.isArray(d.clients) ? d.clients : [];
+      d.clients = list.filter(function (c) {
+        if (c && typeof c.name === "string" && A.normName(c.name) === g.key) { if (c.id) ids.push(c.id); if (c.logo && logos.indexOf(c.logo) < 0) logos.push(c.logo); return false; }
+        return true;
+      });
+    }).then(function () { return delPriv(ids); })
+      .then(function () { logos.forEach(function (u) { if (!logoUsed(RAW, u)) removeObj(u); }); drawClients(); msg("تم حذف العميل من الموقع."); })
+      .catch(function (e) { msg(e.message || "فشل الحذف.", true); }).then(function () { busy = false; });
+  }
+  function moveClient(gi, dir) {
+    busy = true; msg("جارٍ الترتيب...");
+    siteUpdate(function (d) {
+      var list = Array.isArray(d.clients) ? d.clients : [], gs = clientGroups(list), j = gi + dir;
+      if (j < 0 || j >= gs.length) return;
+      var tmp = gs[gi]; gs[gi] = gs[j]; gs[j] = tmp;
+      var used = {}, out = [];
+      gs.forEach(function (g) { g.idx.forEach(function (i) { used[i] = 1; out.push(list[i]); }); });
+      list.forEach(function (c, i) { if (!used[i]) out.push(c); });
+      d.clients = out;
+    }).then(function () { drawClients(); msg(""); })
+      .catch(function (e) { msg(e.message || "فشل الترتيب.", true); }).then(function () { busy = false; });
+  }
+
+  // ---- المواقع والتطبيقات ----
+  function checkUrl(u) {
+    if (!/^https:\/\/\S+$/i.test(u) || u.length > 500) throw new Error("الرابط لازم يبدأ بـ https:// ومن غير مسافات.");
+    try { new URL(u); } catch (e) { throw new Error("الرابط غير صحيح."); }
+  }
+  function kindName(k) { return k === "app" ? "تطبيق" : "موقع إلكتروني"; }
+  function urlLabel(k) { return k === "app" ? "رابط التحميل (Google Play أو App Store أو رابط التطبيق، يبدأ بـ https://)" : "رابط الموقع (يبدأ بـ https://)"; }
+  function drawApps() {
+    var box = $("#pList"); box.textContent = "";
+    var list = Array.isArray(RAW.apps) ? RAW.apps : [];
+    if (!list.length) { box.appendChild(el("p", "hint", "لا توجد مواقع أو تطبيقات بعد.")); return; }
+    list.forEach(function (a, i) {
+      var r = el("div", "row"), who = el("div", "who"), d = el("div");
+      who.appendChild(logoBox(a.logo, a.name));
+      var nm = el("b", "", a.name); nm.appendChild(el("span", "badge", kindName(a.kind))); d.appendChild(nm);
+      d.appendChild(el("small", "pv", a.url)); who.appendChild(d);
+      var acts = el("div", "acts");
+      acts.appendChild(btn("↑", "mini", function () { if (!busy && i > 0) moveApp(a.id, -1); }));
+      acts.appendChild(btn("↓", "mini", function () { if (!busy && i < list.length - 1) moveApp(a.id, 1); }));
+      acts.appendChild(btn("تعديل", "edit", function () { if (!busy) editApp(a, r); }));
+      var b = el("button", "del", "حذف"); b.type = "button"; confirmBtn(b, function () { removeApp(a, b); }); acts.appendChild(b);
+      r.appendChild(who); r.appendChild(acts); box.appendChild(r);
+    });
+  }
+  function addApp() {
+    if (busy) return;
+    var kind = $("#pKind").value === "app" ? "app" : "web", name = $("#pName").value.trim(), text = $("#pText").value.trim(), url = $("#pUrl").value.trim(), file = $("#pLogo").files[0];
+    if (name.length < 2) return msg("اكتب الاسم.", true);
+    try { checkUrl(url); } catch (e) { return msg(e.message, true); }
+    var b = $("#pAdd"), logo = ""; lock(b, true); msg("جارٍ الحفظ...");
+    (file ? uploadImage(file, "apps", 600, "image/png").then(function (p) { logo = p; }) : Promise.resolve())
+      .then(function () { return siteUpdate(function (d) { d.apps = (Array.isArray(d.apps) ? d.apps : []).concat([{ id: newId(), kind: kind, name: name, text: text, url: url, logo: logo }]); }); })
+      .then(function () { drawApps(); ["#pName", "#pText", "#pUrl", "#pLogo"].forEach(function (s) { $(s).value = ""; }); msg("تمت الإضافة وتظهر في الموقع."); })
+      .catch(function (e) { if (logo) removeObj(logo); msg(e.message || "فشل الحفظ.", true); }).then(function () { lock(b, false); });
+  }
+  function editApp(a, row) {
+    row.textContent = ""; row.className = "row editing";
+    var ef = el("div", "ef"), k = el("select"), t = el("input"), x = el("textarea"), u = el("input"), lf = el("input");
+    [["web", "موقع إلكتروني"], ["app", "تطبيق"]].forEach(function (o) { var op = el("option", "", o[1]); op.value = o[0]; if ((a.kind === "app" ? "app" : "web") === o[0]) op.selected = true; k.appendChild(op); });
+    t.maxLength = 60; t.value = a.name; x.rows = 2; x.maxLength = 160; x.value = a.text || ""; u.dir = "ltr"; u.maxLength = 500; u.value = a.url; lf.type = "file"; lf.accept = "image/*";
+    var ul = field(urlLabel(k.value), u); k.addEventListener("change", function () { ul.firstChild.textContent = urlLabel(k.value); });
+    var iw = el("div", "imgf"); iw.appendChild(logoBox(a.logo, a.name)); iw.appendChild(lf);
+    ef.appendChild(field("النوع", k)); ef.appendChild(field("الاسم", t)); ef.appendChild(field("الوصف", x)); ef.appendChild(ul);
+    var lw = el("div"); lw.appendChild(el("b", "", "تغيير اللوجو (اختياري)")); lw.appendChild(iw); ef.appendChild(lw);
+    var acts = el("div", "acts");
+    var save = btn("حفظ", "btn small", function () {
+      if (busy) return;
+      var name = t.value.trim(), url = u.value.trim(), file = lf.files[0], newLogo = null;
+      if (name.length < 2) return msg("اكتب الاسم.", true);
+      try { checkUrl(url); } catch (e) { return msg(e.message, true); }
+      lock(save, true); msg("جارٍ الحفظ...");
+      (file ? uploadImage(file, "apps", 600, "image/png").then(function (p) { newLogo = p; }) : Promise.resolve())
+        .then(function () { return siteUpdate(function (d) { (Array.isArray(d.apps) ? d.apps : []).forEach(function (o) { if (o && o.id === a.id) { o.kind = k.value === "app" ? "app" : "web"; o.name = name; o.text = x.value.trim(); o.url = url; if (newLogo) o.logo = newLogo; } }); }); })
+        .then(function () { if (newLogo && a.logo && !logoUsed(RAW, a.logo)) removeObj(a.logo); drawApps(); msg("تم حفظ التعديل."); })
+        .catch(function (e) { if (newLogo) removeObj(newLogo); msg(e.message || "فشل الحفظ.", true); }).then(function () { lock(save, false); });
+    });
+    acts.appendChild(save); acts.appendChild(btn("إلغاء", "edit", drawApps));
+    ef.appendChild(acts); row.appendChild(ef);
+  }
+  function removeApp(a, b) {
+    lock(b, true); msg("جارٍ الحذف...");
+    siteUpdate(function (d) { d.apps = (Array.isArray(d.apps) ? d.apps : []).filter(function (o) { return !(o && o.id === a.id); }); })
+      .then(function () { if (a.logo && !logoUsed(RAW, a.logo)) removeObj(a.logo); drawApps(); msg("تم الحذف."); })
+      .catch(function (e) { msg(e.message || "فشل الحذف.", true); }).then(function () { busy = false; });
+  }
+  function moveApp(id, dir) {
+    busy = true; msg("جارٍ الترتيب...");
+    siteUpdate(function (d) {
+      var list = Array.isArray(d.apps) ? d.apps : [], i = -1;
+      list.forEach(function (o, j) { if (o && o.id === id) i = j; });
+      var j = i + dir; if (i < 0 || j < 0 || j >= list.length) return;
+      var tmp = list[i]; list[i] = list[j]; list[j] = tmp; d.apps = list;
+    }).then(function () { drawApps(); msg(""); })
+      .catch(function (e) { msg(e.message || "فشل الترتيب.", true); }).then(function () { busy = false; });
+  }
+
   // ======================= نماذج الإعدادات (مبنية من وصف) =======================
   var FORMS = {
     home: [
       { h: "الواجهة" },
       { k: "hero.title1", l: "العنوان: السطر الأول", m: 60 }, { k: "hero.title2", l: "العنوان: السطر الثاني (ملوّن)", m: 60 },
       { k: "hero.lead", l: "النص تحت العنوان", area: 1, m: 300 },
+      { k: "hero.lead2", l: "سطر تصميم المواقع والتطبيقات (يظهر تحت النص)", m: 120 },
       { k: "hero.btn1", l: "نص الزر الأول", m: 30 }, { k: "hero.btn2", l: "نص الزر الثاني", m: 30 },
       { k: "hero.stripTitle", l: "عنوان الشريط المتحرك", m: 40 },
       { k: "hero.bg", l: "صورة خلفية الواجهة (اختياري)", img: 1, max: 1920 },
@@ -338,6 +592,7 @@
               seen[s.title] = 1; if (!s.icon) s.icon = "⭐";
               if (s._o && s._o !== s.title) ctx.renames.push([s._o, s.title]);
             });
+            next.appsSvc = 1; // بعد أول حفظ للخدمات يُحترم اختيارك (لو حذفت خدمة المواقع أو التطبيقات ماترجعش لوحدها)
           }
           if (spec.k === "stats") arr.forEach(function (s) { if (s.n === "" || !s.label) throw new Error("أكمل الرقم والوصف في كل سطر من الأرقام."); });
           if (spec.k === "social") arr.forEach(function (s) { if (!s.name || !/^https:\/\//i.test(s.url || "")) throw new Error("رابط السوشيال يجب أن يبدأ بـ https:// ومعه اسم."); });
@@ -423,12 +678,13 @@
     lock(b, true); msg("جارٍ الحفظ...");
     var next = JSON.parse(JSON.stringify(RAW)), ctx = { olds: [], renames: [] }, chain = Promise.resolve();
     FIELDS[tab].forEach(function (f) { chain = chain.then(function () { return f.collect(next, ctx); }); });
-    chain.then(function () { return persist(next); })
+    chain.then(function () { return readFresh(); })
+      .then(function (fresh) { ["clients", "apps"].forEach(function (k) { if (k in fresh) next[k] = fresh[k]; else delete next[k]; }); return persist(next); })
       .then(function () {
         return ctx.renames.reduce(function (p, rn) { return p.then(function () { return api("/rest/v1/works?cat=eq." + encodeURIComponent(rn[0]), { method: "PATCH", json: { cat: rn[1] } }); }); }, Promise.resolve());
       })
       .then(function () {
-        RAW = next; M = A.merge(C0, RAW);
+        RAW = next; M = A.withAppSvcs(A.merge(C0, RAW), RAW);
         ctx.olds.forEach(removeObj);
         catSelect($("#wCat"), $("#wCat").value);
         return ctx.renames.length ? readRows("works").then(drawWorks) : null;
@@ -494,7 +750,7 @@
       var d; try { d = sanitizeBackup(JSON.parse(txt)); } catch (e) { throw new Error(e.message && e.message.indexOf("ليس") >= 0 ? e.message : "الملف تالف أو ليس نسخة صحيحة."); }
       var up = function (table, rows) { return rows.length ? api("/rest/v1/" + table + "?on_conflict=id", { method: "POST", json: rows, prefer: "resolution=merge-duplicates,return=minimal" }) : null; };
       return persist(d.settings).then(function () { return up("works", d.works); }).then(function () { return up("ads", d.ads); }).then(function () {
-        RAW = d.settings; M = A.merge(C0, RAW); catSelect($("#wCat")); Object.keys(FORMS).forEach(buildForm);
+        RAW = d.settings; M = A.withAppSvcs(A.merge(C0, RAW), RAW); catSelect($("#wCat")); Object.keys(FORMS).forEach(buildForm); drawClients(); drawApps();
         return refresh();
       }).then(function () { msg("تم الاسترجاع: " + d.works.length + " عمل، " + d.ads.length + " عرض، مع كل الإعدادات."); });
     }).catch(function (e) { msg(e.message || "فشل الاسترجاع.", true); }).then(function () { lock(b, false); });
@@ -518,9 +774,12 @@
   document.querySelectorAll("[data-save]").forEach(function (b) { b.addEventListener("click", function () { saveTab(b.dataset.save, b); }); });
   $("#wAdd").addEventListener("click", addWork);
   $("#aAdd").addEventListener("click", addAd);
+  $("#cAdd").addEventListener("click", addClient);
+  $("#pAdd").addEventListener("click", addApp);
+  $("#pKind").addEventListener("change", function () { $("#pUrlL").firstChild.textContent = urlLabel(this.value); });
   function enter() {
     $("#loginBox").hidden = true; $("#app").hidden = false;
-    return A.loadSettings(C0).then(function (raw) { RAW = raw || {}; M = A.merge(C0, RAW); catSelect($("#wCat")); Object.keys(FORMS).forEach(buildForm); });
+    return A.loadSettings(C0).then(function (raw) { RAW = raw || {}; M = A.withAppSvcs(A.merge(C0, RAW), RAW); catSelect($("#wCat")); Object.keys(FORMS).forEach(buildForm); drawClients(); drawApps(); return loadPriv(); });
   }
   $("#logout").addEventListener("click", function () { clearSess(); $("#pass").value = ""; $("#app").hidden = true; $("#loginBox").hidden = false; });
   function login() {
