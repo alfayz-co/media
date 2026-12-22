@@ -11,20 +11,24 @@
     return fetch(U + "/rest/v1/rpc/" + fn, { method: "POST", headers: { apikey: K, Authorization: "Bearer " + K, "Content-Type": "application/json" }, body: JSON.stringify(body) })
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
   }
+  var pending = "";
   var tid = ls("alf_tid"), sec = ls("alf_ts"), after = +(ls("alf_after") || 0), timer = null, on = false;
   var box = el("div", "live"); box.hidden = true;
   var list = el("div", "msgs live-list"), lform = el("form", "live-form"), lin = el("input"), lbtn = el("button", "btn small", "إرسال");
   lin.maxLength = 1000; lin.placeholder = "اكتب رسالتك..."; lin.autocomplete = "off"; lbtn.type = "submit"; lform.appendChild(lin); lform.appendChild(lbtn);
   var intro = el("form", "live-intro"), nm = el("input"), ph = el("input"), go = el("button", "btn small", "ابدأ المحادثة");
   nm.placeholder = "اسمك"; nm.maxLength = 60; nm.autocomplete = "name"; ph.placeholder = "رقم جوالك"; ph.maxLength = 20; ph.type = "tel"; ph.dir = "ltr"; ph.inputMode = "tel"; go.type = "submit";
-  intro.appendChild(el("p", "", "اكتب اسمك ورقم جوالك، وطلبك يوصل للدعم الفني على طول ويرد عليك هنا. ولو قفلت الصفحة نتواصل معك على رقمك.")); intro.appendChild(nm); intro.appendChild(ph); intro.appendChild(go);
+  intro.appendChild(el("p", "", "اكتب اسمك ورقم جوالك، وطلبك يوصل للدعم الفني على طول ويرد عليك هنا. ولو قفلت الصفحة نتواصل معك على رقمك.")); intro.appendChild(nm); intro.appendChild(ph);
+  var backB = el("button", "live-back", "→ رجوع للمساعد"); backB.type = "button";
+  var ibtns = el("div", "live-ibtns"); ibtns.appendChild(go); ibtns.appendChild(backB); intro.appendChild(ibtns);
+  backB.addEventListener("click", function () { pending = ""; note.textContent = ""; setMode(false); });
   var note = el("p", "live-note", ""); box.appendChild(intro); box.appendChild(list); box.appendChild(note); box.appendChild(lform);
   chat.insertBefore(box, form);
   var tog = el("button", "live-tog", "💬 تحدث مع موظف"); tog.type = "button"; head.insertBefore(tog, head.querySelector("button"));
 
   function setMode(live) {
     on = live; box.hidden = !live; msgs.hidden = live; quick.hidden = live; form.hidden = live;
-    tog.textContent = live ? "🤖 المساعد الآلي" : "💬 تحدث مع موظف";
+    tog.textContent = live ? "🤖 المساعد" : "💬 تحدث مع موظف";
     head.querySelector("b").textContent = live ? "محادثة مباشرة" : "المساعد";
     clearInterval(timer);
     if (live) { var has = !!(tid && sec); intro.hidden = has; list.hidden = !has; lform.hidden = !has; if (has) { poll(); timer = setInterval(poll, 4000); lin.focus(); } else nm.focus(); }
@@ -42,7 +46,6 @@
     return rpc("chat_send", { p_tid: tid, p_secret: sec, p_name: name || ls("alf_tn") || "", p_phone: phone || ls("alf_tp") || "", p_body: text })
       .then(function () { poll(); }).catch(function () { note.textContent = "تعذر الإرسال، حاول بعد قليل أو تواصل واتساب."; });
   }
-  var pending = "";
   intro.addEventListener("submit", function (e) {
     e.preventDefault(); if (!nm.value.trim()) { nm.focus(); return; }
     var dg = ph.value.replace(/[^\d]/g, "");

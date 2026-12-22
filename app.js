@@ -404,7 +404,7 @@
       tr.textContent = "";
       list.forEach(function (c, i) {
         var it = el("div", "cl-i"); it.style.setProperty("--i", i);
-        var lg = el("div", "cl-lg");
+        var lg = el("div", "cl-lg"); if (c.bg) { lg.style.background = c.bg; lg.classList.add("solid"); }
         if (c.logo && safePath(c.logo)) { var im = new Image(); im.src = c.logo; im.alt = ""; im.loading = "lazy"; im.draggable = false; lg.appendChild(im); }
         else lg.appendChild(el("span", "cl-ini", c.name.charAt(0)));
         it.appendChild(lg); it.appendChild(el("span", "cl-nm", c.name));

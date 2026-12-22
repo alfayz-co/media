@@ -278,7 +278,7 @@
       var g = out[at[k]]; g.idx.push(i);
       if (!g.main.logo && c.logo) g.logoFrom = c;
     });
-    out.forEach(function (g) { g.logo = g.main.logo || (g.logoFrom && g.logoFrom.logo) || ""; g.id = g.main.id || ""; });
+    out.forEach(function (g) { g.logo = g.main.logo || (g.logoFrom && g.logoFrom.logo) || ""; g.id = g.main.id || ""; g.bg = cleanBg(g.main.bg) || ((Array.isArray(list) ? list : []).filter(function (c) { return c && A.normName(c.name || "") === g.key && cleanBg(c.bg); })[0] || {}).bg || ""; });
     return out;
   }
   function privInputs(p) {
@@ -295,7 +295,7 @@
     if (!gs.length) { box.appendChild(el("p", "hint", "لا يوجد عملاء بعد.")); return; }
     gs.forEach(function (g, gi) {
       var r = el("div", "row"), who = el("div", "who"), d = el("div"), p = privOf(g.id);
-      who.appendChild(logoBox(g.logo, g.main.name));
+      var lbx = logoBox(g.logo, g.main.name); if (g.bg) lbx.style.background = g.bg; who.appendChild(lbx);
       var nm = el("b", "", g.main.name.trim());
       if (g.main.pid) nm.appendChild(el("span", "badge", "من مشاريعي"));
       if (g.idx.length > 1) nm.appendChild(el("span", "badge", "مكرر ×" + g.idx.length + " ويظهر مرة واحدة"));
@@ -315,6 +315,57 @@
     var k = A.normName(name);
     return clientGroups(d.clients).some(function (g) { return g.key === k && g.key !== exceptKey; });
   }
+
+  // ---- لون خلفية اللوجو: شفاف / أبيض / أسود / دهبي / أي لون، مع اقتراح تلقائي من أطراف الصورة ومعاينة للكارت ----
+  var HEX = /^#[0-9a-f]{6}$/i;
+  function cleanBg(v) { return HEX.test(v || "") ? String(v).toLowerCase() : ""; }
+  function bgPicker(init, name, logoUrl) {
+    var cur = cleanBg(init), wrap = el("div", "bgp"), chips = el("div", "bgp-ch"), col = el("input"), pv = el("div", "bgp-pv"), card = el("div", "bgp-card"), box = el("div", "bgp-lg"), nm = el("span", "bgp-nm");
+    col.type = "color"; col.value = cur || "#ffffff"; col.title = "لون تاني";
+    var CH = [["", "شفاف"], ["#ffffff", "أبيض"], ["#000000", "أسود"], ["#d4a64a", "دهبي"]], btns = [];
+    CH.forEach(function (c) {
+      var b = btn(c[1], "bgp-b", function () { set(c[0]); }); b.dataset.v = c[0];
+      var dot = el("i", "bgp-dot"); if (c[0]) dot.style.background = c[0]; else dot.className += " tr"; b.insertBefore(dot, b.firstChild);
+      chips.appendChild(b); btns.push(b);
+    });
+    var cl = el("label", "bgp-col"); cl.appendChild(col); cl.appendChild(document.createTextNode(" لون تاني")); chips.appendChild(cl);
+    col.addEventListener("input", function () { set(col.value); });
+    var img = null;
+    function setLogo(u) { box.textContent = ""; if (u) { img = el("img"); img.src = u; img.alt = ""; box.appendChild(img); } else { img = null; box.appendChild(el("span", "", String(nm.textContent || "?").charAt(0))); } }
+    function set(v) {
+      cur = cleanBg(v); box.style.background = cur || "transparent"; box.classList.toggle("solid", !!cur);
+      btns.forEach(function (b) { b.classList.toggle("on", b.dataset.v === cur); });
+      cl.classList.toggle("on", !!cur && !CH.some(function (c) { return c[0] === cur; })); if (cur) col.value = cur;
+    }
+    // اقتراح من أطراف الصورة: لو الأطراف شفافة → شفاف، ولو لون واحد → نفس اللون
+    function suggest(file) {
+      if (!file || !window.createImageBitmap) return;
+      var u = URL.createObjectURL(file); setLogo(u);
+      createImageBitmap(file).then(function (bm) {
+        var w = 48, h = Math.max(1, Math.round(48 * bm.height / (bm.width || 1))), c = document.createElement("canvas"); c.width = w; c.height = h;
+        var g = c.getContext("2d"); g.drawImage(bm, 0, 0, w, h);
+        var pts = [[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1], [w >> 1, 0], [0, h >> 1], [w - 1, h >> 1], [w >> 1, h - 1]].map(function (q) { return g.getImageData(q[0], q[1], 1, 1).data; });
+        if (pts.some(function (d) { return d[3] < 200; })) { set(""); return; }
+        var a = pts[0], same = pts.every(function (d) { return Math.abs(d[0] - a[0]) + Math.abs(d[1] - a[1]) + Math.abs(d[2] - a[2]) < 60; });
+        if (!same) { set(""); return; }
+        var r = 0, gg = 0, bb = 0; pts.forEach(function (d) { r += d[0]; gg += d[1]; bb += d[2]; });
+        var hx = function (n) { return ("0" + Math.round(n / pts.length).toString(16)).slice(-2); };
+        set("#" + hx(r) + hx(gg) + hx(bb));
+      }).catch(function () {});
+    }
+    nm.textContent = name || "اسم العميل"; card.appendChild(box); card.appendChild(nm); pv.appendChild(card);
+    wrap.appendChild(el("b", "", "لون خلفية اللوجو")); wrap.appendChild(chips);
+    var ph = el("small", "hint", "معاينة زي ما هيظهر في «عملاؤنا»:"); wrap.appendChild(ph); wrap.appendChild(pv);
+    setLogo(logoUrl || ""); set(cur);
+    return { node: wrap, get: function () { return cur; }, suggest: suggest, setName: function (n) { nm.textContent = n || "اسم العميل"; if (!img) setLogo(""); }, setLogo: setLogo };
+  }
+  var addBg = null;
+  function initAddBg() {
+    if (addBg) return; var host = $("#cBgHost"); if (!host) return;
+    addBg = bgPicker("", "", ""); host.appendChild(addBg.node);
+    $("#cLogo").addEventListener("change", function () { addBg.suggest(this.files[0]); });
+    $("#cName").addEventListener("input", function () { addBg.setName(this.value.trim()); });
+  }
   function addClient() {
     if (busy) return;
     var name = $("#cName").value.trim().replace(/\s+/g, " "), file = $("#cLogo").files[0], pf = { phone: $("#cPhone").value.trim(), email: $("#cEmail").value.trim(), city: $("#cCity").value.trim(), notes: $("#cNotes").value.trim() };
@@ -323,11 +374,11 @@
     if (dupName(RAW, name)) return msg("الاسم ده موجود قبل كده: " + name + ". عدّله من القايمة بدل ما تضيفه تاني.", true);
     var b = $("#cAdd"), id = newId(), logo = ""; lock(b, true); msg("جارٍ الحفظ...");
     (file ? uploadImage(file, "clients", 600, "image/png").then(function (p) { logo = p; }) : Promise.resolve())
-      .then(function () { return siteUpdate(function (d) { if (dupName(d, name)) throw new Error("الاسم ده موجود قبل كده: " + name); d.clients = (Array.isArray(d.clients) ? d.clients : []).concat([{ id: id, name: name, logo: logo }]); }); })
+      .then(function () { return siteUpdate(function (d) { if (dupName(d, name)) throw new Error("الاسم ده موجود قبل كده: " + name); var row = { id: id, name: name, logo: logo }; var bgv = addBg ? addBg.get() : ""; if (bgv) row.bg = bgv; d.clients = (Array.isArray(d.clients) ? d.clients : []).concat([row]); }); })
       .then(function () { return savePriv(id, name, pf); })
       .then(function (ok) {
         drawClients();
-        ["#cName", "#cLogo"].forEach(function (s) { $(s).value = ""; });
+        ["#cName", "#cLogo"].forEach(function (s) { $(s).value = ""; }); if (addBg) { addBg.setLogo(""); addBg.setName(""); }
         if (ok) { ["#cPhone", "#cEmail", "#cCity", "#cNotes"].forEach(function (s) { $(s).value = ""; }); msg("تمت إضافة العميل ويظهر في الموقع (الشعار والاسم بس)."); }
         else msg("الشعار والاسم اتحفظوا، لكن البيانات الخاصة ماتحفظتش لأن جدول client_info لسه مش موجود. سيبتها مكتوبة في الخانات.", true);
       })
@@ -340,6 +391,9 @@
     var iw = el("div", "imgf"), lb = logoBox(g.logo, g.main.name); iw.appendChild(lb); iw.appendChild(lf);
     if (g.logo) iw.appendChild(btn("إزالة الشعار", "mini", function () { rmLogo = true; lf.value = ""; lb.textContent = t.value.trim().charAt(0); }));
     ef.appendChild(field("اسم العميل", t)); var lw = el("div"); lw.appendChild(el("b", "", "الشعار")); lw.appendChild(iw); ef.appendChild(lw);
+    var bgp = bgPicker(g.bg, g.main.name.trim(), g.logo && String(g.logo).indexOf(PUB) === 0 ? g.logo : ""); ef.appendChild(bgp.node);
+    lf.addEventListener("change", function () { bgp.suggest(lf.files[0]); });
+    t.addEventListener("input", function () { bgp.setName(t.value.trim()); });
     ef.appendChild(field("الجوال (خاص)", pf.phone)); ef.appendChild(field("الإيميل (خاص)", pf.email)); ef.appendChild(field("المدينة (خاص)", pf.city)); ef.appendChild(field("ملاحظات (خاص)", pf.notes));
     var acts = el("div", "acts");
     var save = btn("حفظ", "btn small", function () {
@@ -357,6 +411,7 @@
             list.forEach(function (c) {
               if (!c || A.normName(c.name) !== g.key) return;
               c.name = name;
+              var bgv = bgp.get(); if (bgv) c.bg = bgv; else delete c.bg;
               if (newLogo) c.logo = newLogo; else if (rmLogo) delete c.logo; else if (!c.logo && oldLogo) c.logo = oldLogo;
               if (first) { if (!c.id) c.id = id; else id = c.id; first = false; }
             });
@@ -779,7 +834,7 @@
   $("#pKind").addEventListener("change", function () { $("#pUrlL").firstChild.textContent = urlLabel(this.value); });
   function enter() {
     $("#loginBox").hidden = true; $("#app").hidden = false;
-    return A.loadSettings(C0).then(function (raw) { RAW = raw || {}; M = A.withAppSvcs(A.merge(C0, RAW), RAW); catSelect($("#wCat")); Object.keys(FORMS).forEach(buildForm); drawClients(); drawApps(); return loadPriv(); });
+    return A.loadSettings(C0).then(function (raw) { RAW = raw || {}; M = A.withAppSvcs(A.merge(C0, RAW), RAW); catSelect($("#wCat")); Object.keys(FORMS).forEach(buildForm); drawClients(); drawApps(); initAddBg(); return loadPriv(); });
   }
   $("#logout").addEventListener("click", function () { clearSess(); $("#pass").value = ""; $("#app").hidden = true; $("#loginBox").hidden = false; });
   function login() {

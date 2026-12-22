@@ -76,8 +76,9 @@
     (list || []).forEach(function (c) {
       if (!c || typeof c.name !== "string" || !c.name.trim()) return;
       var k = normName(c.name);
-      if (at[k] == null) { at[k] = out.length; out.push({ id: c.id || "", name: c.name.trim(), logo: c.logo || "" }); }
-      else if (!out[at[k]].logo && c.logo) out[at[k]].logo = c.logo;
+      var bg = /^#[0-9a-f]{6}$/i.test(c.bg || "") ? c.bg : "";
+      if (at[k] == null) { at[k] = out.length; out.push({ id: c.id || "", name: c.name.trim(), logo: c.logo || "", bg: bg }); }
+      else { if (!out[at[k]].logo && c.logo) out[at[k]].logo = c.logo; if (!out[at[k]].bg && bg) out[at[k]].bg = bg; }
     });
     return out;
   }
