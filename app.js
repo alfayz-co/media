@@ -512,6 +512,11 @@
       for (var c = 0; c < copies; c++) {
         for (var r = 0; r < reps; r++) list.forEach(function (w, i) { track.appendChild(card(w, i, { clone: c > 0 || r > 0, eager: true })); });
       }
+      // عرض الشريط بالبكسل: سفاري على الآيفون بيحسب width:max-content غلط مع الاتجاه من اليمين للشمال، فالكروت كانت بتطلع برا ومش بتبان
+      track.style.width = "";
+      var tw = 0;
+      Array.prototype.forEach.call(track.children, function (k) { var cs = getComputedStyle(k); tw += k.getBoundingClientRect().width + (parseFloat(cs.marginLeft) || 0) + (parseFloat(cs.marginRight) || 0); });
+      if (tw > 0) track.style.width = Math.ceil(tw) + "px";
     }
     function build(ratio) {
       fill(1, 1);
@@ -524,6 +529,8 @@
       ST.pos = ST.setW * (ratio == null ? 1 : ratio); vp.scrollLeft = ST.pos; ST.last = vp.scrollLeft;
     }
     build();
+    // بعد ما الصفحة والخطوط تخلص تحميل نعيد الحساب مرة (سفاري أحياناً بيحسب المقاسات قبلها)
+    if (document.readyState !== "complete") addEventListener("load", function () { build(ST.setW ? ST.pos / ST.setW : 1); }, { once: true });
 
     function frame(t) {
       var dt = ST.lt ? Math.min(64, t - ST.lt) : 16; ST.lt = t;
