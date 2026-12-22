@@ -663,20 +663,179 @@
     });
   }
 
-  // ---------- المساعد الآلي ----------
-  function norm(s) { return String(s).toLowerCase().replace(/[ً-ٟـ]/g, "").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/[^؀-ۿa-z0-9\s]/g, " "); }
-  function answer(q) {
-    var t = " " + norm(q) + " ", best = null, score = 0;
-    C.bot.faq.forEach(function (f) { var s = 0; f.k.forEach(function (k) { if (t.indexOf(norm(k)) >= 0) s += norm(k).length; }); if (s > score) { score = s; best = f; } });
-    if (!best) return C.bot.fallback;
+  // ---------- المساعد الآلي (مجاني، من غير ذكاء اصطناعي مدفوع) ----------
+  // بيفهم العامية والكتابة الغلط والكلمات القريبة، ويرد على قد السؤال بزرار يوديك للمكان الصح.
+  // ولو مفهمش أو الزائر طلب خدمة العملاء، بيحوّله للمحادثة المباشرة مع صاحب الموقع.
+  function norm(s) {
+    return " " + String(s || "").toLowerCase().replace(/[ً-ٟـ]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/ؤ/g, "و").replace(/ئ/g, "ي").replace(/ء/g, "")
+      .replace(/[^؀-ۿa-z0-9\s]/g, " ").replace(/(.)\1{2,}/g, "$1$1").replace(/\s+/g, " ").trim() + " ";
+  }
+  // نشيل البادئات الشائعة (و، ال، بال، لل، ف، ب) عشان «والمونتاج» = «مونتاج»
+  function stem(w) { var x = w.replace(/^(وبال|وال|بال|فال|كال|لل|ال|و|ف|ب|ل)(?=..)/, ""); return x.length >= 2 ? x : w; }
+  function lev(a, b) {
+    if (Math.abs(a.length - b.length) > 2) return 9;
+    var p = [], i, j; for (j = 0; j <= b.length; j++) p[j] = j;
+    for (i = 1; i <= a.length; i++) { var q = [i]; for (j = 1; j <= b.length; j++) q[j] = Math.min(p[j] + 1, q[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = q; }
+    return p[b.length];
+  }
+  function wordHit(tok, k) {
+    if (tok === k || stem(tok) === k) return 1;
+    if (k.length >= 4 && (tok.indexOf(k) === 0 || stem(tok).indexOf(k) === 0)) return 0.9;
+    var t2 = stem(tok), tol = k.length >= 7 ? 2 : k.length >= 4 ? 1 : 0;
+    if (tol && (lev(t2, k) <= tol || lev(tok, k) <= tol)) return 0.75;
+    return 0;
+  }
+  // درجة تطابق الجملة مع قائمة كلمات (الكلمة المركبة تتطابق كعبارة)
+  function hit(t, toks, keys) {
+    var s = 0;
+    keys.forEach(function (k0) {
+      var k = norm(k0).trim(); if (!k) return;
+      if (k.indexOf(" ") > 0) { if (t.indexOf(" " + k + " ") >= 0 || t.indexOf(k) >= 0) s += 3; return; }
+      var best = 0; toks.forEach(function (w) { var h = wordHit(w, k); if (h > best) best = h; });
+      s += best * (k.length >= 4 ? 2 : 1.4);
+    });
+    return s;
+  }
+  var KW = {
+    support: ["خدمه العملا", "خدمه عملا", "خدمة العملاء", "الدعم الفني", "دعم فني", "دعم", "موظف", "حد يرد", "حد يكلمني", "اكلم حد", "اكلمكم", "كلمني", "كلموني", "انسان", "شخص حقيقي", "مسؤول", "المدير", "شكوي", "مشكله", "استفسار خاص", "تحدث مع", "اتواصل مع حد", "اتكلم مع"],
+    price: ["سعر", "اسعار", "بكام", "بكم", "كم سعر", "كم يكلف", "تكلفه", "تكلف", "كم التكلفه", "عرض سعر", "ميزانيه", "باقه", "باقات", "فلوس", "رسوم", "غالي", "رخيص"],
+    contact: ["تواصل", "اتواصل", "رقم", "رقمكم", "واتساب", "واتس", "جوال", "موبايل", "اتصال", "اتصل", "هاتف", "تلفون", "ايميل", "بريد"],
+    hours: ["مواعيد", "دوام", "ساعات العمل", "اوقات العمل", "متي تفتحون", "فاتحين", "مفتوحين", "الساعه كام", "وقت الدوام"],
+    address: ["عنوان", "عنوانكم", "مكانكم", "وين", "فين", "موقعكم فين", "موقعكم وين", "لوكيشن", "الفرع", "مقركم"],
+    works: ["اعمال", "اعمالكم", "شغلكم", "نماذج", "بورتفوليو", "سابقه", "معرض", "شغل سابق", "امثله"],
+    offers: ["عروض", "عرض خاص", "خصم", "خصومات", "تخفيض", "اوفر"],
+    services: ["خدمات", "خدماتكم", "تقدمون", "تشتغلون", "بتعملوا", "تعملون", "ايش تسوون", "ايه اللي بتعملوه"],
+    portal: ["بوابه العملا", "متابعه مشروعي", "مشروعي", "حسابي", "دخول العميل"],
+    time: ["مده", "كم يوم", "تسليم", "امتي يخلص", "متي يخلص", "قد ايه"],
+    hi: ["السلام", "سلام", "اهلا", "مرحبا", "هلا", "هاي", "صباح", "مساء", "hello", "hi"],
+    thanks: ["شكرا", "تسلم", "مشكور", "يعطيك العافيه", "تمام", "جزاك الله"],
+    want: ["عايز", "عاوز", "ابغي", "ابغا", "ابي", "بدي", "محتاج", "حابب", "اريد", "نبغي"]
+  };
+  var SVC_KW = {
+    mic: ["برنامج", "برامج", "بودكاست", "podcast", "تلفزيون", "حلقه", "حلقات", "استوديو", "لقاء"],
+    ads: ["اعلان", "اعلانات", "دعايه", "بروموشن", "ريلز", "ريل", "برومو"],
+    mkt: ["تسويق", "سبونسر", "اسبونسر", "رعايه", "حمله", "انفلونسر", "مشاهير", "ماركتنج"],
+    events: ["حفل", "حفله", "حفلات", "فرح", "زفاف", "عرس", "مؤتمر", "معرض", "فعاليه", "فعاليات", "تغطيه", "مناسبه", "تخرج"],
+    cut: ["مونتاج", "مونتير", "ايديت", "edit", "تعديل فيديو", "تقطيع"],
+    gfx: ["جرافيك", "جرافكس", "لوجو", "شعار", "هويه", "موشن", "بوست", "بوستات", "سوشيال", "تصاميم"],
+    home: ["عقار", "عقارات", "فيلا", "شقه", "بيت", "عماره", "درون", "طياره", "مسيره", "مشروع سكني", "استراحه"],
+    web: ["موقع الكتروني", "مواقع", "ويب", "ويبسايت", "website", "متجر", "متجر الكتروني", "صفحه هبوط", "لاندينج", "موقع لشركتي", "موقع لشركه", "سايت"],
+    app: ["تطبيق", "تطبيقات", "ابلكيشن", "ابليكيشن", "ابلكيشين", "اندرويد", "ايفون", "app", "اب للجوال", "برمجه تطبيق"]
+  };
+  function svcKind(title) {
+    var t = String(title || ""), ak = ALF.appKind(t); if (ak) return ak;
+    if (/برنامج|برامج|بودكاست|حلق/i.test(t)) return "mic";
+    if (/إعلان|اعلان/i.test(t)) return "ads";
+    if (/تسويق|إسبونسر|اسبونسر|رعاي/i.test(t)) return "mkt";
+    if (/حفل|فعالي|مؤتمر|معرض/i.test(t)) return "events";
+    if (/مونتاج/i.test(t)) return "cut";
+    if (/جرافيك|تصميم|موشن/i.test(t)) return "gfx";
+    if (/عقار|منزل|بيت/i.test(t)) return "home";
+    return "";
+  }
+  var SVC = C.services.map(function (s) { var k = svcKind(s.title); return { s: s, kw: (SVC_KW[k] || []).concat([s.title]) }; });
+  function svcLink(s) { return "works.html?cat=" + encodeURIComponent(s.title); }
+  function contactLink() { return (PAGE === "home" ? "" : "index.html") + "#contact"; }
+  var BOT = { last: null, miss: 0, lastQ: "" };
+
+  var msgs = $("#msgs");
+  function say(text, me, acts) {
+    var m = el("div", "m " + (me ? "me" : "bot"), text);
+    msgs.appendChild(m);
+    if (acts && acts.length) {
+      var row = el("div", "m-acts");
+      acts.forEach(function (a) {
+        var b;
+        if (a.href) { b = el("a", "m-act", a.label); b.href = a.href; if (/^https:/.test(a.href)) { b.target = "_blank"; b.rel = "noopener noreferrer"; } else b.addEventListener("click", closeChatSoon); }
+        else { b = el("button", "m-act", a.label); b.type = "button"; b.addEventListener("click", a.fn); }
+        if (a.main) b.className += " main";
+        row.appendChild(b);
+      });
+      msgs.appendChild(row);
+    }
+    msgs.scrollTop = msgs.scrollHeight;
+  }
+  function closeChatSoon() { if (window.innerWidth < 700) setTimeout(function () { $("#chat").hidden = true; $("#chatFab").hidden = false; }, 150); }
+  function toSupport() {
+    var q = BOT.lastQ;
+    if (window.ALF_LIVE) window.ALF_LIVE.open(q);
+    else say("تقدر تكلمنا مباشرة على واتساب.", false, [{ label: "💬 واتساب", href: wa, main: true }]);
+  }
+  var supportAct = { label: "🧑‍💼 تحدث مع الدعم الفني", fn: toSupport, main: true };
+  function svcReply(x, withPrice) {
+    var s = x.s, k = svcKind(s.title), acts = [];
+    if (k === "web" || k === "app") {
+      var has = appsOfService(s.title).length;
+      if (!withPrice && BOT.last !== "clar-" + k) {
+        BOT.last = "clar-" + k;
+        var opts = k === "web" ? [["موقع لشركة", "موقع تعريفي لشركتك بالخدمات والأعمال ووسائل التواصل، مع لوحة تحكم سهلة."], ["متجر إلكتروني", "متجر بمنتجاتك وسلة ودفع إلكتروني، يشتغل على الجوال والكمبيوتر."], ["صفحة هبوط لإعلان", "صفحة واحدة سريعة لحملة إعلانية، هدفها تجيب لك طلبات وعملاء."]]
+                             : [["أندرويد وآيفون", "تطبيق واحد يشتغل على الأندرويد والآيفون، جاهز للرفع على المتاجر."], ["تطبيق ويب", "تطبيق يفتح من المتصفح ويتثبت على الشاشة الرئيسية بدون متجر."], ["لوحة تحكم لشركتك", "نظام داخلي لإدارة الموظفين أو العملاء أو المشاريع."]];
+        say(k === "web" ? "تمام 👌 الموقع لشركة ولا متجر ولا صفحة لإعلان؟" : "تمام 👌 التطبيق للجوال (أندرويد وآيفون) ولا تطبيق ويب ولا لوحة تحكم؟", false, opts.map(function (o) {
+          return { label: o[0], fn: function () { say(o[0], true); BOT.last = s.title; setTimeout(function () {
+            var a2 = [{ label: "📝 اطلب الخدمة", href: contactLink(), main: true }]; if (has) a2.push({ label: k === "web" ? "🌐 شاهد مواقع صممناها" : "📱 شاهد تطبيقات صممناها", href: svcLink(s) });
+            a2.push({ label: "💬 واتساب", href: wa + "?text=" + encodeURIComponent("أبغى " + s.title + ": " + o[0]) });
+            say(o[1] + " السعر حسب المطلوب، أرسل لنا التفاصيل ونرد عليك بعرض سعر.", false, a2); preselect(s.title);
+          }, 300); } };
+        }));
+        return;
+      }
+      if (has) acts.push({ label: k === "web" ? "🌐 شاهد مواقع صممناها" : "📱 شاهد تطبيقات صممناها", href: svcLink(s) });
+    } else acts.push({ label: "🎬 شاهد أعمال " + s.title, href: svcLink(s) });
+    BOT.last = s.title; preselect(s.title);
+    if (withPrice) {
+      say("سعر " + s.title + " يختلف حسب حجم الشغل ومدته. أرسل لنا التفاصيل ونرد عليك بعرض سعر واضح بدون التزام.", false, [{ label: "📝 اطلب عرض سعر", href: contactLink(), main: true }, { label: "💬 واتساب", href: wa + "?text=" + encodeURIComponent("أبغى عرض سعر لـ " + s.title) }].concat(acts));
+    } else {
+      say(s.icon + " " + s.title + ": " + s.text, false, acts.concat([{ label: "📝 اطلب الخدمة", href: contactLink() }]));
+    }
+  }
+  function preselect(title) { var sel = $("#svcSelect"); if (sel) { [].forEach.call(sel.options, function (o) { if (o.value === title) sel.value = title; }); } }
+  function faqAnswer(t, toks) {
+    var best = null, score = 0;
+    (C.bot.faq || []).forEach(function (f) { var s = hit(t, toks, f.k || []); if (s > score) { score = s; best = f; } });
+    if (!best || score < 1.8) return null;
     if (best.dyn === "hours") return "أوقات العمل: " + C.hours;
     if (best.dyn === "address") return "عنواننا: " + C.address;
     if (best.dyn === "contact") return "واتساب واتصال: " + C.phoneShow + (C.email ? " – البريد: " + C.email : "");
     return best.a;
   }
-  var msgs = $("#msgs");
-  function say(text, me) { msgs.appendChild(el("div", "m " + (me ? "me" : "bot"), text)); msgs.scrollTop = msgs.scrollHeight; }
-  function ask(q) { say(q, true); setTimeout(function () { say(answer(q)); }, 350); }
+  function answer(q) {
+    BOT.lastQ = q;
+    var t = norm(q), toks = t.trim().split(" ").filter(Boolean);
+    var sc = {}; Object.keys(KW).forEach(function (k) { sc[k] = hit(t, toks, KW[k]); });
+    var sv = SVC.map(function (x) { return { x: x, s: hit(t, toks, x.kw) }; }).sort(function (a, b) { return b.s - a.s; })[0];
+    var svOk = sv && sv.s >= 1.4 ? sv.x : null;
+    // متابعة على آخر خدمة: «بكام؟» بعد ما سأل عن المونتاج
+    if (!svOk && sc.price >= 1.4 && BOT.last) { var lx = SVC.filter(function (x) { return x.s.title === BOT.last; })[0]; if (lx) svOk = lx; }
+    BOT.miss = 0;
+    if (sc.support >= 1.8) {
+      say("أكيد 🙏 بحوّلك للدعم الفني يكلمك مباشرة هنا. سجل اسمك ورقمك وبيردون عليك في أقرب وقت.", false, [supportAct, { label: "💬 أو واتساب", href: wa }]);
+      return;
+    }
+    if (svOk && (sc.price >= 1.4 || sc.want >= 1 || sv.s >= 1.4)) { svcReply(svOk, sc.price >= 1.4); return; }
+    if (sc.price >= 1.4) {
+      BOT.last = null;
+      say("الأسعار تختلف حسب الخدمة وحجم الشغل. تسأل عن أي خدمة؟", false, C.services.slice(0, 10).map(function (s) { return { label: s.icon + " " + s.title, fn: function () { say(s.title, true); setTimeout(function () { svcReply({ s: s }, true); }, 300); } }; }));
+      return;
+    }
+    if (sc.contact >= 1.4) { say("تقدر تكلمنا على " + C.phoneShow + (C.email ? " أو على " + C.email : "") + ".", false, [{ label: "💬 واتساب", href: wa, main: true }, { label: "📞 اتصال", href: "tel:+" + digits }, supportAct]); return; }
+    if (sc.hours >= 1.4) { say("أوقات العمل: " + C.hours + ".", false, [{ label: "💬 واتساب", href: wa }]); return; }
+    if (sc.address >= 1.4) { say("عنواننا: " + C.address + ".", false, [{ label: "📍 تواصل معنا", href: contactLink() }]); return; }
+    if (sc.offers >= 1.4) { say("آخر عروضنا موجودة في صفحة العروض.", false, [{ label: "📢 شاهد العروض", href: "offers.html", main: true }]); return; }
+    if (sc.works >= 1.4) { say("تقدر تشاهد أعمالنا مقسمة حسب كل خدمة.", false, [{ label: "🎬 شاهد أعمالنا", href: "works.html", main: true }]); return; }
+    if (sc.portal >= 1.8) { say("لو عندك مشروع معنا تقدر تتابعه من بوابة العملاء بالكود اللي وصلك.", false, [{ label: "🔐 بوابة العملاء", href: "client.html", main: true }, supportAct]); return; }
+    if (sc.time >= 1.4) { say("مدة التسليم حسب حجم المشروع: الصغير خلال أيام، والكبير نتفق معك على جدول واضح قبل نبدأ.", false, [{ label: "📝 اطلب الخدمة", href: contactLink() }]); return; }
+    if (sc.services >= 1.4 || (sc.want >= 1 && toks.length <= 2)) {
+      say("هذي خدماتنا، اختر اللي يهمك:", false, C.services.slice(0, 10).map(function (s) { return { label: s.icon + " " + s.title, fn: function () { say(s.title, true); setTimeout(function () { svcReply({ s: s }, false); }, 300); } }; }));
+      return;
+    }
+    if (sc.thanks >= 1.4) { say("العفو 🌟 لو احتجت أي شيء أنا هنا."); return; }
+    if (sc.hi >= 1.4 && toks.length <= 4) { say("أهلاً وسهلاً 👋 كيف أقدر أساعدك؟", false, [{ label: "🛠 الخدمات", fn: function () { ask("الخدمات"); } }, { label: "💰 الأسعار", fn: function () { ask("الأسعار"); } }, supportAct]); return; }
+    var f = faqAnswer(t, toks);
+    if (f) { say(f, false, [supportAct]); return; }
+    say("عذراً، ما فهمت قصدك تماماً 🙏 تقدر تتكلم مع الدعم الفني مباشرة، أو تختار من هنا:", false, [supportAct, { label: "🛠 الخدمات", fn: function () { ask("الخدمات"); } }, { label: "💰 الأسعار", fn: function () { ask("الأسعار"); } }]);
+  }
+  function ask(q) { say(q, true); setTimeout(function () { answer(q); }, 350); }
+  window.ALF_BOT_ASK = ask;
   $("#chatFab").addEventListener("click", function () { $("#chat").hidden = false; $("#chatFab").hidden = true; if (!msgs.children.length) say(C.bot.greeting); $("#chatIn").focus(); });
   $("#chatClose").addEventListener("click", function () { $("#chat").hidden = true; $("#chatFab").hidden = false; });
   C.bot.quick.forEach(function (q) { var b = el("button", "", q); b.type = "button"; b.addEventListener("click", function () { ask(q); }); $("#quick").appendChild(b); });

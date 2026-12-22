@@ -530,3 +530,14 @@ a.item.appi{display:block;text-decoration:none}
 /* الشريط: عرض ثابت لكل كارت (مش بس flex-basis) عشان سفاري يحسب عرض الشريط صح */
 .strip-track .item{width:clamp(190px,22vw,270px);min-width:0;flex-shrink:0}
 @media(max-width:820px){.strip-track .item{width:200px}}
+
+/* ===== أزرار المساعد + تبديل مكان الدردشة والواتساب ===== */
+.m-acts{display:flex;flex-wrap:wrap;gap:6px;align-self:flex-start;max-width:92%;margin-top:-2px}
+.m-act{display:inline-flex;align-items:center;gap:4px;padding:6px 12px;border-radius:999px;border:1px solid color-mix(in srgb,var(--ac) 45%,var(--line));background:color-mix(in srgb,var(--ac) 10%,var(--bg));color:var(--tx);font:inherit;font-size:calc(13px*var(--fs,1));font-weight:700;cursor:pointer;text-decoration:none}
+.m-act:hover{border-color:var(--ac);color:var(--ac2)}
+.m-act.main{background:var(--ac);border-color:var(--ac);color:var(--on-ac,#150d06)}
+.chat-fab{right:auto;left:18px;bottom:18px}
+.chat{right:auto;left:16px;bottom:16px}
+.wa-float{left:auto;right:18px}
+.call-float{bottom:calc(30px + 46px)}
+@media(max-width:520px){.chat{left:8px;right:8px;width:auto;bottom:8px;height:min(560px,calc(100vh - 90px))}}
