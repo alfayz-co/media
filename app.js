@@ -355,21 +355,6 @@
     });
     var oo = el("option", "", "أخرى"); oo.value = "أخرى"; sel.appendChild(oo);
 
-    // الشعار بخلفيته الأصلية: لو أركان الصورة لون مصمت (زي شعار بخلفية بيضا) المربع ياخد نفس اللون فيبان الشعار كامل زي ما اتبعت
-    // ولو الشعار شفاف يفضل على خلفية الموقع زي ما هو. نسخة منفصلة للقراءة عشان لو المصدر مابيسمحش، الشعار نفسه يظهر عادي
-    function logoBg(src, box) {
-      var p = new Image(); p.crossOrigin = "anonymous";
-      p.onload = function () { try {
-        var w = 40, h = Math.max(1, Math.round(40 * p.naturalHeight / (p.naturalWidth || 1))), cv = document.createElement("canvas"); cv.width = w; cv.height = h;
-        var g = cv.getContext("2d"); g.drawImage(p, 0, 0, w, h);
-        var pts = [[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1], [Math.floor(w / 2), 0], [0, Math.floor(h / 2)]], cs = pts.map(function (q) { return g.getImageData(q[0], q[1], 1, 1).data; });
-        if (!cs.every(function (d) { return d[3] > 230; })) return;              // فيه شفافية ⇒ سيبه على خلفية الموقع
-        var a = cs[0], same = cs.every(function (d) { return Math.abs(d[0] - a[0]) + Math.abs(d[1] - a[1]) + Math.abs(d[2] - a[2]) < 45; });
-        if (!same) return;
-        box.style.background = "rgb(" + a[0] + "," + a[1] + "," + a[2] + ")"; box.classList.add("solid");
-      } catch (e) { } };
-      p.src = src;
-    }
     // عملاؤنا: شعار واسم فقط، كل عميل مرة واحدة، والضغط عليه لا يفتح شيئاً
     (function () {
       var list = ALF.uniqClients(C.clients);
@@ -379,7 +364,7 @@
       list.forEach(function (c, i) {
         var it = el("div", "cl-i"); it.style.setProperty("--i", i);
         var lg = el("div", "cl-lg");
-        if (c.logo && safePath(c.logo)) { var im = new Image(); im.src = c.logo; im.alt = ""; im.loading = "lazy"; im.draggable = false; lg.appendChild(im); logoBg(c.logo, lg); }
+        if (c.logo && safePath(c.logo)) { var im = new Image(); im.src = c.logo; im.alt = ""; im.loading = "lazy"; im.draggable = false; lg.appendChild(im); }
         else lg.appendChild(el("span", "cl-ini", c.name.charAt(0)));
         it.appendChild(lg); it.appendChild(el("span", "cl-nm", c.name));
         tr.appendChild(it);
