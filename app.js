@@ -131,7 +131,7 @@
   var menu = el("nav", "menu"); menu.id = "menu"; menu.hidden = true; menu.setAttribute("aria-label", "كل الصفحات");
   var hp = PAGE === "home" ? "" : "index.html";
   [["🏠", "الرئيسية", "index.html"], ["🎬", "أعمالنا", "works.html"], ["📢", "العروض", "offers.html"], ["🛠", "خدماتنا", hp + "#services"],
-   ["👥", "عملاؤنا", hp + "#clients"], ["🌐", "المواقع والتطبيقات", hp + "#apps"], ["☎", "تواصل معنا", hp + "#contact"], ["🔐", "بوابة العملاء", "client.html"]].forEach(function (m) {
+   ["👥", "عملاؤنا", hp + "#clients"], ["🌐", "المواقع والتطبيقات", "works.html?cat=" + encodeURIComponent((C.services.filter(function (x) { return ALF.appKind(x.title) === "web"; })[0] || {}).title || "")], ["☎", "تواصل معنا", hp + "#contact"], ["🔐", "بوابة العملاء", "client.html"]].forEach(function (m) {
     var a = el("a", ""); a.href = m[2]; a.appendChild(el("span", "mi", m[0])); a.appendChild(el("span", "", m[1]));
     if ((PAGE === "works" && m[2] === "works.html") || (PAGE === "offers" && m[2] === "offers.html") || (PAGE === "home" && m[2] === "index.html")) a.className = "on";
     if (PAGE === "home" && m[2] === "index.html") a.addEventListener("click", function (e) { e.preventDefault(); closeMenu(); window.scrollTo({ top: 0, behavior: "smooth" }); });
@@ -207,16 +207,31 @@
   }
   var APP_ITEMS = appItems();
   function appsOfService(title) { var k = ALF.appKind(title); return k ? APP_ITEMS.filter(function (a) { return a.kind === k; }) : []; }
+  function hostOf(u) { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (e) { return ""; } }
+  // كارت الموقع: إطار متصفح دهبي واللوجو جواه كأنه صفحة الموقع. كارت التطبيق: إطار موبايل وأيقونة التطبيق على شاشته
   function appCard(w, opt) {
     var a = el("a", "item appi"); a.href = w.url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.draggable = false;
     a.setAttribute("aria-label", (w.kind === "app" ? "تحميل تطبيق " : "فتح موقع ") + w.title);
     if (opt.clone) { a.tabIndex = -1; a.setAttribute("aria-hidden", "true"); }
-    var d = el("div", "ph aph");
-    if (w.logo && safePath(w.logo)) { var im = new Image(); im.src = w.logo; im.alt = w.title; im.draggable = false; if (!opt.eager) im.loading = "lazy"; d.appendChild(im); }
-    else d.appendChild(el("span", "aini", w.title.charAt(0)));
-    d.appendChild(el("i", "abadge " + w.kind, w.cat));
+    var d = el("div", "ph aph " + w.kind), logo;
+    if (w.logo && safePath(w.logo)) { logo = new Image(); logo.src = w.logo; logo.alt = w.title; logo.draggable = false; if (!opt.eager) logo.loading = "lazy"; }
+    else logo = el("span", "aini", w.title.charAt(0));
+    if (w.kind === "app") {
+      var ph = el("div", "mk-phone"), scr = el("div", "mk-scr");
+      ph.appendChild(el("i", "mk-notch"));
+      var ic = el("div", "mk-ico"); ic.appendChild(logo); scr.appendChild(ic); scr.appendChild(el("b", "mk-nm", w.title));
+      scr.appendChild(el("span", "mk-get", "تحميل"));
+      ph.appendChild(scr); d.appendChild(ph);
+    } else {
+      var br = el("div", "mk-browser"), bar = el("div", "mk-bar");
+      bar.appendChild(el("i", "mk-dots")); bar.appendChild(el("span", "mk-url", hostOf(w.url) || w.title));
+      var pg = el("div", "mk-page"), hero = el("div", "mk-hero"); hero.appendChild(logo); pg.appendChild(hero);
+      var ln = el("div", "mk-lines"); ln.appendChild(el("i")); ln.appendChild(el("i")); ln.appendChild(el("i")); pg.appendChild(ln);
+      br.appendChild(bar); br.appendChild(pg); d.appendChild(br);
+    }
+    d.appendChild(el("i", "abadge", w.kind === "app" ? "📱 تطبيق" : "🌐 موقع"));
     a.appendChild(d);
-    var cap = el("div", "cap"); cap.appendChild(el("b", "", w.title)); cap.appendChild(el("small", "", w.kind === "app" ? "اضغط للتحميل ↗" : "اضغط لفتح الموقع ↗")); a.appendChild(cap);
+    var cap = el("div", "cap"); cap.appendChild(el("b", "", w.title)); cap.appendChild(el("small", "", w.kind === "app" ? "اضغط هنا للتحميل ↗" : "اضغط هنا لفتح الموقع ↗")); a.appendChild(cap);
     return a;
   }
   // تطبيق أو موقع بعد كل 3 أعمال في الشريط
