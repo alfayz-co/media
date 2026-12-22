@@ -59,12 +59,21 @@
     return "";
   }
   // لو الخدمات محفوظة من لوحة الإدارة قبل التحديث، تُضاف الخدمتان مرة واحدة (بعد أول حفظ للخدمات يُحترم اختياره)
+  // بنود التسويق الجاهزة من الأول (لحد أول حفظ للخدمات من لوحة الإدارة)
+  var DEF_ITEMS = [["google", "حملات إعلانية على جوجل"], ["snapchat", "حملات إعلانية على سناب شات"], ["tiktok", "حملات إعلانية على تيك توك"], ["facebook", "حملات إعلانية على فيسبوك"], ["youtube", "حملات إعلانية على يوتيوب"]];
   function withAppSvcs(M, raw) {
     raw = raw || {};
-    if (raw.appsSvc || !Array.isArray(M.services)) return M;
-    var have = {}; M.services.forEach(function (s) { var k = appKind(s && s.title); if (k) have[k] = 1; });
-    var add = APP_SVCS.filter(function (s) { return !have[appKind(s.title)]; });
-    if (add.length) M.services = M.services.concat(add);
+    if (!Array.isArray(M.services)) return M;
+    if (!raw.appsSvc) {
+      var have = {}; M.services.forEach(function (s) { var k = appKind(s && s.title); if (k) have[k] = 1; });
+      var add = APP_SVCS.filter(function (s) { return !have[appKind(s.title)]; });
+      if (add.length) M.services = M.services.concat(add);
+    }
+    if (!raw.itemsInit) M.services = M.services.map(function (s) {
+      if (!s || !/التسويق/.test(s.title || "") || (Array.isArray(s.items) && s.items.length)) return s;
+      var c = {}; Object.keys(s).forEach(function (k) { c[k] = s[k]; });
+      c.items = DEF_ITEMS.map(function (x) { return { id: x[0], k: x[0], t: x[1] }; }); return c;
+    });
     return M;
   }
   function normName(n) {

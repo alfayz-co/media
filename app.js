@@ -54,9 +54,21 @@
     if (/wa\.me|whatsapp|واتساب/.test(t)) return "whatsapp";
     return "link";
   }
+  // لوجوهات المنصات لبنود الخدمات
+  var BRANDS = { google: "G", snapchat: "👻", tiktok: "tiktok", facebook: "facebook", youtube: "youtube", instagram: "instagram", x: "𝕏", whatsapp: "whatsapp" };
+  function brandBadge(it) {
+    var d = el("span", "bb");
+    if (it && it.logo && safePath(it.logo)) { d.classList.add("bb-img"); var im = new Image(); im.src = it.logo; im.alt = ""; im.loading = "lazy"; d.appendChild(im); return d; }
+    var k = it && BRANDS[it.k] ? it.k : "google"; d.classList.add("bb-" + k);
+    if (ICONS[BRANDS[k]]) d.appendChild(icon(BRANDS[k])); else d.appendChild(el("b", "", BRANDS[k]));
+    return d;
+  }
   var PLAT = { tiktok: "TikTok", instagram: "Instagram", vimeo: "Vimeo", facebook: "Facebook", link: "رابط" };
 
   function main() {
+  // الخدمات المخفية من لوحة الإدارة: تختفي من الموقع كله، وأعمالها تفضل محفوظة ومش بتظهر
+  var HID = {}, HIDK = {};
+  C.services = (C.services || []).filter(function (s) { if (s && s.hidden) { HID[s.title] = 1; var k = ALF.appKind(s.title); if (k) HIDK[k] = 1; return false; } return true; });
   var digits = C.whatsapp.replace(/\D/g, "");
   var wa = "https://wa.me/" + digits;
 
@@ -209,6 +221,7 @@
   // ---------- المواقع والتطبيقات كعناصر في الشريط وجوه الخدمات ----------
   function appItems() {
     return (Array.isArray(C.apps) ? C.apps : []).filter(function (a) { return a && typeof a.name === "string" && a.name.trim() && /^https:\/\//i.test(a.url || ""); })
+      .filter(function (a) { return !HIDK[a.kind === "app" ? "app" : "web"]; })
       .map(function (a) { var k = a.kind === "app" ? "app" : "web"; return { _app: true, kind: k, title: a.name.trim(), cat: k === "app" ? "📱 تطبيق" : "🌐 موقع", url: a.url, logo: a.logo || "", text: a.text || "" }; });
   }
   var APP_ITEMS = appItems();
@@ -376,7 +389,7 @@
   }
   function loadWorks() {
     var p = SB && SBK ? sbGet("works", "created_at.desc").then(function (rows) { return { works: rows }; }).catch(function () { return getJson("data/works.json"); }) : getJson("data/works.json");
-    return p.then(function (j) { return (j.works || []).filter(function (w) { return w && w.title && w.cat; }); });
+    return p.then(function (j) { return (j.works || []).filter(function (w) { return w && w.title && w.cat && !HID[w.cat]; }); });
   }
   function loadAds() {
     var p = SB && SBK ? sbGet("ads", "created_at.desc").then(function (rows) {
@@ -442,7 +455,9 @@
       else if (ak) { a.href = "#contact"; more = "اطلب الخدمة ←"; a.addEventListener("click", function () { sel.value = s.title; }); }
       else a.href = "works.html?cat=" + encodeURIComponent(s.title);
       a.appendChild(svcMedia(s));
-      a.appendChild(el("div", "ic", s.icon)); a.appendChild(el("h3", "", s.title)); a.appendChild(el("p", "", s.text)); a.appendChild(el("span", "more", more));
+      a.appendChild(el("div", "ic", s.icon)); a.appendChild(el("h3", "", s.title)); a.appendChild(el("p", "", s.text));
+      if (Array.isArray(s.items) && s.items.length && !ak) { more = "شاهد المنصات والأعمال ←"; a.classList.add("has-items"); }
+      a.appendChild(el("span", "more", more));
       $("#svcGrid").appendChild(a);
     });
     var oo = el("option", "", "أخرى"); oo.value = "أخرى"; sel.appendChild(oo);
@@ -462,27 +477,18 @@
         tr.appendChild(it);
       });
       sec.hidden = false;
-      // حركة ذهاب وإياب بطيئة فقط لو العملاء أعرض من الشاشة (بدون تكرار أي عميل)
-      var dir = -1, pause = 0, hold = false, pos = -1;
-      function ov() { var o = tr.scrollWidth > vp.clientWidth + 4; vp.classList.toggle("ov", o); return o; }
-      ["pointerenter", "touchstart"].forEach(function (ev) { vp.addEventListener(ev, function () { hold = true; }, { passive: true }); });
-      ["pointerleave", "touchend"].forEach(function (ev) { vp.addEventListener(ev, function () { hold = false; pause = performance.now() + 1500; pos = -1; }, { passive: true }); });
-      ov(); window.addEventListener("resize", ov);
-      if (reduced) return;
-      var lt = 0;
-      (function step(t) {
-        var dt = lt ? Math.min(64, t - lt) : 16; lt = t;
-        if (ov() && !hold && t > pause) {
-          var max = vp.scrollWidth - vp.clientWidth;
-          if (pos < 0) pos = vp.scrollLeft;
-          pos += dir * 30 * dt / 1000;
-          if (pos <= 0) { pos = 0; dir = 1; pause = t + 1800; }
-          else if (pos >= max) { pos = max; dir = -1; pause = t + 1800; }
-          vp.scrollLeft = pos;
-        }
-        requestAnimationFrame(step);
-      })(0);
-      vp.scrollLeft = vp.scrollWidth; // البداية من أول عميل (يمين)
+      // حركة مستمرة من اليمين للشمال من غير رجوع: نسخة تانية مخفية عن قارئ الشاشة عشان اللفة تتقفل من غير وقفة.
+      // لو العملاء مش مالين الشاشة يفضلوا ثابتين في النص، وعلى الموبايل بيفضلوا الشبكة الصغيرة
+      var looped = false;
+      function setLoop() {
+        if (looped) { Array.prototype.slice.call(tr.querySelectorAll("[data-clone]")).forEach(function (n) { n.remove(); }); tr.classList.remove("loop"); vp.classList.remove("ov"); looped = false; }
+        if (reduced || tr.scrollWidth <= vp.clientWidth + 4) return;
+        Array.prototype.slice.call(tr.children).forEach(function (n) { var c = n.cloneNode(true); c.setAttribute("aria-hidden", "true"); c.dataset.clone = "1"; tr.appendChild(c); });
+        tr.classList.add("loop"); vp.classList.add("ov"); looped = true;
+        tr.style.setProperty("--dur", Math.max(12, Math.round(tr.scrollWidth / 2 / 40)) + "s"); // 40 بكسل في الثانية
+      }
+      setLoop(); var lrt; window.addEventListener("resize", function () { clearTimeout(lrt); lrt = setTimeout(setLoop, 250); });
+      window.addEventListener("load", setLoop);
     })();
 
     // الأرقام: من config.js إن وُجدت، وتعدّ من 0
@@ -522,9 +528,49 @@
 
     loadWorks().then(function (ws) { initStrip(mixApps(ws, APP_ITEMS)); });
     initHeroVideo();
+    if (!reduced) setTimeout(aiTraces, 60);
     initForm();
   }
 
+  // خطوط شريحة AI: بتطلع من الشريحة وتتجمع ورا اللوجو أول ما الزائر يدخل، وبعدين كل 7 ثواني
+  function aiTraces() {
+    var chip = $(".ai-chip .chip"), orbit = $(".hero .orbit"), host = $(".hero-main");
+    if (!chip || !orbit || !host) return;
+    var NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"); svg.setAttribute("class", "ai-tr"); svg.setAttribute("aria-hidden", "true"); svg.setAttribute("focusable", "false");
+    host.insertBefore(svg, host.firstChild);
+    var glow = el("i", "ai-glow"); orbit.insertBefore(glow, orbit.firstChild);
+    function draw() {
+      while (svg.firstChild) svg.removeChild(svg.firstChild);
+      if (orbit.hidden || !orbit.offsetWidth) { svg.style.display = "none"; return; }
+      svg.style.display = "";
+      var hb = host.getBoundingClientRect(), cb = chip.getBoundingClientRect(), ob = orbit.getBoundingClientRect();
+      svg.setAttribute("width", hb.width); svg.setAttribute("height", hb.height); svg.setAttribute("viewBox", "0 0 " + hb.width + " " + hb.height);
+      var cx = ob.left + ob.width / 2 - hb.left, cy = ob.top + ob.height / 2 - hb.top, R = ob.width * 0.13;
+      var sx0 = cb.left - hb.left, sy0 = cb.top - hb.top, W = cb.width, H = cb.height;
+      var horiz = Math.abs(cx - (sx0 + W / 2)) > Math.abs(cy - (sy0 + H / 2)), N = 8;
+      var defs = document.createElementNS(NS, "defs"), flt = document.createElementNS(NS, "filter");
+      flt.setAttribute("id", "aiGl"); flt.setAttribute("x", "-50%"); flt.setAttribute("y", "-50%"); flt.setAttribute("width", "200%"); flt.setAttribute("height", "200%");
+      var bl = document.createElementNS(NS, "feGaussianBlur"); bl.setAttribute("stdDeviation", "2.4"); flt.appendChild(bl);
+      var mg = document.createElementNS(NS, "feMerge"); ["", "SourceGraphic"].forEach(function (x) { var n = document.createElementNS(NS, "feMergeNode"); if (x) n.setAttribute("in", x); mg.appendChild(n); }); flt.appendChild(mg);
+      defs.appendChild(flt); svg.appendChild(defs);
+      for (var i = 0; i < N; i++) {
+        var f = (i + 0.5) / N, S, ang, d, k = 26 + ((i * 13) % 4) * 12, rr = R * (0.75 + 0.25 * ((i * 7) % 3) / 2);
+        if (horiz) { var left = cx < sx0; S = [left ? sx0 - 10 : sx0 + W + 10, sy0 + H * (0.15 + 0.7 * f)]; ang = (left ? 0 : Math.PI) + (f - 0.5) * 2.2; }
+        else { var up = cy < sy0; S = [sx0 + W * (0.15 + 0.7 * f), up ? sy0 - 10 : sy0 + H + 10]; ang = (up ? Math.PI / 2 : -Math.PI / 2) + (f - 0.5) * 2.2; }
+        var E = [cx + Math.cos(ang) * rr, cy + Math.sin(ang) * rr];
+        if (horiz) { var dr = E[0] < S[0] ? -1 : 1, x1 = S[0] + dr * k, x2 = x1 + dr * Math.abs(E[1] - S[1]); if ((E[0] - x2) * dr < 0) x2 = E[0]; d = "M" + S + " H" + x1 + " L" + x2 + "," + E[1] + " H" + E[0]; }
+        else { var dv = E[1] < S[1] ? -1 : 1, y1 = S[1] + dv * k, y2 = y1 + dv * Math.abs(E[0] - S[0]); if ((E[1] - y2) * dv < 0) y2 = E[1]; d = "M" + S + " V" + y1 + " L" + E[0] + "," + y2 + " V" + E[1]; }
+        var g = document.createElementNS(NS, "g"); g.style.setProperty("--d", (i * 0.09).toFixed(2) + "s");
+        var base = document.createElementNS(NS, "path"); base.setAttribute("d", d); base.setAttribute("class", "tb"); g.appendChild(base);
+        var lit = document.createElementNS(NS, "path"); lit.setAttribute("d", d); lit.setAttribute("class", "tl"); lit.setAttribute("filter", "url(#aiGl)"); g.appendChild(lit);
+        var dot = document.createElementNS(NS, "circle"); dot.setAttribute("cx", E[0]); dot.setAttribute("cy", E[1]); dot.setAttribute("r", 3.2); dot.setAttribute("class", "te"); g.appendChild(dot);
+        svg.appendChild(g);
+        var Ln = base.getTotalLength().toFixed(1); base.style.setProperty("--L", Ln); lit.style.setProperty("--L", Ln);
+      }
+    }
+    draw(); var rt; window.addEventListener("resize", function () { clearTimeout(rt); rt = setTimeout(draw, 200); });
+    window.addEventListener("load", draw); if (document.fonts && document.fonts.ready) document.fonts.ready.then(draw);
+  }
   // ---------- فيديو الواجهة (رابط من أي منصة أو ملف مرفوع) ----------
   function initHeroVideo() {
     var hv = $("#heroVideo"), f = C.hero && C.hero.videoFile, u = C.hero && C.hero.videoUrl, node = null;
@@ -666,7 +712,7 @@
         var b = el("button", "tab" + (cur === s.title ? " on" : "")); b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", cur === s.title);
         b.appendChild(el("span", "ic", s.icon)); b.appendChild(el("span", "", s.title)); b.appendChild(el("small", "", String(n)));
         b.addEventListener("click", function () {
-          cur = s.title; drawTabs(); drawGrid();
+          cur = s.title; plat = ""; drawTabs(); drawGrid();
           try { history.replaceState(null, "", cur === "الكل" ? "works.html" : "works.html?cat=" + encodeURIComponent(cur)); } catch (e) {}
         });
         tabs.appendChild(b);
@@ -676,8 +722,27 @@
       var on = $(".tab.on", tabs);
       if (on && tabs.scrollWidth > tabs.clientWidth) tabs.scrollLeft += on.getBoundingClientRect().left + on.offsetWidth / 2 - (tabs.getBoundingClientRect().left + tabs.clientWidth / 2);
     }
+    var plat = "", WP = ALF.isObj(C.workPlat) ? C.workPlat : {};
     function drawGrid() {
       var list = cur === "الكل" ? all.concat(APP_ITEMS) : ALF.appKind(cur) ? appsOfService(cur) : all.filter(function (w) { return w.cat === cur; });
+      // خدمة ليها بنود (منصات): كروت المنصات فوق بعدد أعمال كل منصة، والضغط على منصة يعرض أعمالها بس
+      var sv = C.services.filter(function (x) { return x.title === cur; })[0], pb = $("#platBar");
+      var its = sv && Array.isArray(sv.items) ? sv.items.filter(function (x) { return x && typeof x.t === "string" && x.t; }) : [];
+      if (!pb) { pb = el("div", "plat-bar"); pb.id = "platBar"; $("#wGrid").parentNode.insertBefore(pb, $("#wGrid")); }
+      pb.textContent = ""; pb.hidden = !its.length || !!ALF.appKind(cur);
+      if (!pb.hidden) {
+        var base = list;
+        if (plat && !its.some(function (x) { return x.id === plat; })) plat = "";
+        [{ id: "", t: "كل المنصات" }].concat(its).forEach(function (it) {
+          var n = it.id ? base.filter(function (w) { return WP[w.id] === it.id; }).length : base.length;
+          var b = el("button", "plat" + (plat === it.id ? " on" : "")); b.type = "button"; b.setAttribute("aria-pressed", String(plat === it.id));
+          b.appendChild(it.id ? brandBadge(it) : el("span", "bb bb-all", "✦"));
+          b.appendChild(el("span", "pt", it.t)); b.appendChild(el("small", "", n + " عمل"));
+          b.addEventListener("click", function () { plat = it.id; drawGrid(); });
+          pb.appendChild(b);
+        });
+        if (plat) list = base.filter(function (w) { return WP[w.id] === plat; });
+      }
       var g = $("#wGrid"); g.textContent = "";
       $("#empty").hidden = list.length > 0;
       list.forEach(function (w, i) { g.appendChild(card(w, i)); });

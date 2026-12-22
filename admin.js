@@ -79,11 +79,25 @@
     });
   }
   function catSelect(sel, cur) {
-    sel.textContent = "";
+    sel.textContent = ""; if (sel.id === "wCat") setTimeout(syncWPlat, 0);
     var seen = false;
     M.services.forEach(function (s) { var o = el("option", "", s.title); o.value = s.title; if (s.title === cur) { o.selected = true; seen = true; } sel.appendChild(o); });
     if (cur && !seen) { var o2 = el("option", "", cur); o2.value = cur; o2.selected = true; sel.appendChild(o2); }
   }
+  // منصة العمل (لخدمة ليها بنود): بتتحفظ في site_settings.data.workPlat = { رقم العمل: رقم البند }
+  function svcItems(cat) { var sv = M.services.filter(function (s) { return s.title === cat; })[0]; return sv && Array.isArray(sv.items) ? sv.items.filter(function (x) { return x && x.id && x.t; }) : []; }
+  function platSelect(sel, cat, cur) {
+    var its = svcItems(cat); sel.textContent = "";
+    var o0 = el("option", "", "من غير منصة"); o0.value = ""; sel.appendChild(o0);
+    its.forEach(function (x) { var o = el("option", "", x.t); o.value = x.id; if (x.id === cur) o.selected = true; sel.appendChild(o); });
+    return its.length > 0;
+  }
+  function wpOf(id) { return RAW && A.isObj(RAW.workPlat) ? RAW.workPlat[id] || "" : ""; }
+  function setWorkPlat(id, v) {
+    if (!id || (wpOf(id) || "") === (v || "")) return Promise.resolve();
+    return siteUpdate(function (d) { var m = A.isObj(d.workPlat) ? d.workPlat : {}; if (v) m[id] = v; else delete m[id]; d.workPlat = m; });
+  }
+  function syncWPlat() { var has = platSelect($("#wPlat"), $("#wCat").value, $("#wPlat").value); $("#wPlatL").hidden = !has; }
   function field(label, input) { var l = el("label", "", label); l.appendChild(input); return l; }
 
   // ----- الأعمال -----
@@ -94,7 +108,8 @@
     if (!list.length) { box.appendChild(el("p", "hint", "لا توجد أعمال بعد.")); return; }
     list.forEach(function (w) {
       var r = el("div", "row"), d = el("div");
-      d.appendChild(el("b", "", w.title)); d.appendChild(el("small", "", w.cat + " · " + typeName(w.type)));
+      var wpl = wpOf(w.id), wpn = wpl ? (svcItems(w.cat).filter(function (x) { return x.id === wpl; })[0] || {}).t : "";
+      d.appendChild(el("b", "", w.title)); d.appendChild(el("small", "", w.cat + (wpn ? " · " + wpn : "") + " · " + typeName(w.type)));
       var acts = el("div", "acts");
       acts.appendChild(btn("تعديل", "edit", function () { if (!busy) editWork(w, r); }));
       var b = el("button", "del", "حذف"); b.type = "button"; confirmBtn(b, function () { removeWork(w, b); }); acts.appendChild(b);
@@ -117,6 +132,9 @@
     var t = el("input"); t.maxLength = 80; t.value = w.title;
     var c = el("select"); catSelect(c, w.cat);
     ef.appendChild(field("العنوان", t)); ef.appendChild(field("الخدمة", c));
+    var ps = el("select"), pl = field("المنصة", ps); ef.appendChild(pl);
+    function syncP() { pl.hidden = !platSelect(ps, c.value, ps.value || wpOf(w.id)); }
+    syncP(); c.addEventListener("change", syncP);
     var u = null, th = null, isLink = !(w.type === "image" || w.type === "video");
     if (isLink) { u = el("input"); u.dir = "ltr"; u.maxLength = 500; u.value = w.type === "youtube" ? "https://youtu.be/" + w.src : w.src; ef.appendChild(field("الرابط (أي منصة)", u)); }
     if (isLink) { th = el("input"); th.type = "file"; th.accept = "image/*"; ef.appendChild(field("تغيير صورة الغلاف (اختياري)", th)); }
@@ -130,6 +148,7 @@
       var prep = (dd ? resolveLink(dd).then(function (r) { patch.src = r.src; patch.type = r.type; }) : Promise.resolve())
         .then(function () { return th && th.files[0] ? uploadImage(th.files[0], "works", 1200).then(function (p) { patch.thumb = p; oldThumb = w.thumb; }) : null; });
       prep.then(function () { return api("/rest/v1/works?id=eq." + encodeURIComponent(w.id), { method: "PATCH", json: patch }); })
+        .then(function () { return setWorkPlat(w.id, pl.hidden ? "" : ps.value); })
         .then(function () { return oldThumb ? removeObj(oldThumb) : null; })
         .then(function () { return readRows("works"); })
         .then(function (rows) { drawWorks(rows); msg("تم حفظ التعديل."); })
@@ -152,7 +171,9 @@
     if (type === "image") prep = uploadImage(file, "works", 1600).then(function (p) { row.src = p; });
     else if (type === "video") { var ext = (file.name.split(".").pop() || "mp4").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 4) || "mp4"; prep = upload("works/" + safeName(file.name, ext), file, file.type || "video/mp4").then(function (p) { row.src = p; }); }
     else prep = resolveLink({ type: type, src: src }).then(function (r) { row.src = r.src; warn = r.warn; return thumb ? uploadImage(thumb, "works", 1200).then(function (p) { row.thumb = p; }) : null; });
+    var plv = $("#wPlatL").hidden ? "" : $("#wPlat").value;
     prep.then(function () { return api("/rest/v1/works", { method: "POST", json: row }); })
+      .then(function (rows) { var nid = Array.isArray(rows) && rows[0] && rows[0].id; return plv && nid ? setWorkPlat(nid, plv) : null; })
       .then(function () { return readRows("works"); })
       .then(function (rows) { drawWorks(rows); ["#wTitle", "#wFile", "#wYt", "#wThumb"].forEach(function (s) { $(s).value = ""; }); msg(warn ? "تمت الإضافة. تيك توك مرجعش الرابط الكامل للرابط المختصر ده، فهيظهر زرار فتح في تيك توك. لو عايزه يشتغل جوه الموقع افتح الفيديو وانسخ الرابط الكامل." : "تمت الإضافة وتظهر في الموقع فوراً."); })
       .catch(function (e) { msg(e.message || "فشل الرفع.", true); }).then(function () { lock(b, false); });
@@ -162,6 +183,7 @@
     api("/rest/v1/works?id=eq." + encodeURIComponent(w.id), { method: "DELETE" })
       .then(function () { return w.type === "image" || w.type === "video" ? removeObj(w.src) : null; })
       .then(function () { return removeObj(w.thumb); })
+      .then(function () { return wpOf(w.id) ? setWorkPlat(w.id, "").catch(function () {}) : null; })
       .then(function () { return readRows("works"); })
       .then(function (rows) { drawWorks(rows); msg("تم الحذف."); })
       .catch(function (e) { msg(e.message || "فشل الحذف.", true); }).then(function () { busy = false; });
@@ -377,9 +399,11 @@
     $("#cLogo").addEventListener("change", function () { addBg.suggest(this.files[0]); });
     $("#cName").addEventListener("input", function () { addBg.setName(this.value.trim()); });
   }
+  // اسم العميل: Enter ينزل سطر جديد (3 سطور بالكتير)، والمسافات الزايدة تتشال
+  function cleanName(v) { return String(v || "").split(/\r?\n/).map(function (x) { return x.trim().replace(/\s+/g, " "); }).filter(Boolean).slice(0, 3).join("\n"); }
   function addClient() {
     if (busy) return;
-    var name = $("#cName").value.trim().replace(/\s+/g, " "), file = $("#cLogo").files[0], pf = { phone: $("#cPhone").value.trim(), email: $("#cEmail").value.trim(), city: $("#cCity").value.trim(), notes: $("#cNotes").value.trim() };
+    var name = cleanName($("#cName").value), file = $("#cLogo").files[0], pf = { phone: $("#cPhone").value.trim(), email: $("#cEmail").value.trim(), city: $("#cCity").value.trim(), notes: $("#cNotes").value.trim() };
     if (name.length < 2) return msg("اكتب اسم العميل.", true);
     try { checkPriv(pf); } catch (e) { return msg(e.message, true); }
     if (dupName(RAW, name)) return msg("الاسم ده موجود قبل كده: " + name + ". عدّله من القايمة بدل ما تضيفه تاني.", true);
@@ -397,8 +421,8 @@
   }
   function editClient(g, row) {
     row.textContent = ""; row.className = "row editing";
-    var ef = el("div", "ef"), t = el("input"), lf = el("input"), pf = privInputs(privOf(g.id)), rmLogo = false;
-    t.maxLength = 60; t.value = g.main.name.trim(); lf.type = "file"; lf.accept = "image/*";
+    var ef = el("div", "ef"), t = el("textarea"), lf = el("input"), pf = privInputs(privOf(g.id)), rmLogo = false;
+    t.maxLength = 60; t.rows = 2; t.className = "cname"; t.value = g.main.name.trim(); lf.type = "file"; lf.accept = "image/*";
     var iw = el("div", "imgf"), lb = logoBox(g.logo, g.main.name); iw.appendChild(lb); iw.appendChild(lf);
     if (g.logo) iw.appendChild(btn("إزالة الشعار", "mini", function () { rmLogo = true; lf.value = ""; lb.textContent = t.value.trim().charAt(0); }));
     ef.appendChild(field("اسم العميل", t)); var lw = el("div"); lw.appendChild(el("b", "", "الشعار")); lw.appendChild(iw); ef.appendChild(lw);
@@ -409,7 +433,7 @@
     var acts = el("div", "acts");
     var save = btn("حفظ", "btn small", function () {
       if (busy) return;
-      var name = t.value.trim().replace(/\s+/g, " "), pv = privVals(pf), file = lf.files[0], newLogo = null, oldLogo = g.logo, id = g.id || newId();
+      var name = cleanName(t.value), pv = privVals(pf), file = lf.files[0], newLogo = null, oldLogo = g.logo, id = g.id || newId();
       if (name.length < 2) return msg("اكتب اسم العميل.", true);
       try { checkPriv(pv); } catch (e) { return msg(e.message, true); }
       if (dupName(RAW, name, g.key)) return msg("الاسم ده موجود قبل كده: " + name, true);
@@ -605,6 +629,50 @@
   };
   var FIELDS = {}; // tab -> [{spec, collect}]
 
+  // ---- بنود الخدمة: أيقونة منصة جاهزة أو لوجو مرفوع + الكلام ----
+  var PLATS = [["google", "G", "#fff", "#4285F4", "جوجل"], ["snapchat", "👻", "#FFFC00", "#000", "سناب شات"], ["tiktok", "♪", "#010101", "#fff", "تيك توك"], ["facebook", "f", "#1877F2", "#fff", "فيسبوك"], ["youtube", "▶", "#FF0000", "#fff", "يوتيوب"], ["instagram", "◎", "#d6249f", "#fff", "إنستجرام"], ["x", "𝕏", "#000", "#fff", "إكس"], ["whatsapp", "✆", "#25D366", "#fff", "واتساب"]];
+  function platChip(it) {
+    var c = el("span", "pchip");
+    if (it.logo && String(it.logo).indexOf(PUB) === 0) { var im = el("img"); im.src = it.logo; im.alt = ""; c.appendChild(im); c.style.background = "#fff"; return c; }
+    var p = PLATS.filter(function (x) { return x[0] === it.k; })[0] || PLATS[0]; c.textContent = p[1]; c.style.background = p[2]; c.style.color = p[3]; c.title = p[4]; return c;
+  }
+  function itemsEditor(items) {
+    var box = el("div", "sitems"), list = el("div", "silist"), act = null;
+    box.appendChild(el("b", "", "البنود (اختياري)"));
+    box.appendChild(el("small", "hint", "كل بند بلوجو صغير وكلام. دوس على لوجو البند وبعدين اختار لوجو تاني من تحت لو عايز تغيّره."));
+    box.appendChild(list);
+    function setAct(r) { act = r; [].forEach.call(list.children, function (x) { x.classList.toggle("on", x === r); }); }
+    function paint(r) { var old = r.querySelector(".pchip"); var n = platChip(r._it); n.addEventListener("click", function () { setAct(r); }); r.replaceChild(n, old); }
+    function addRow(it) {
+      var r = el("div", "sirow"); r._it = { id: it.id || ("i" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)), k: it.k || "", logo: it.logo || "" };
+      r.appendChild(el("span", "pchip")); var t = el("input"); t.maxLength = 80; t.value = it.t || ""; t.placeholder = "مثلاً: حملات إعلانية على سناب شات"; r.appendChild(t); r._t = t;
+      var c = el("div", "ctl");
+      c.appendChild(btn("↑", "mini", function () { if (r.previousSibling) list.insertBefore(r, r.previousSibling); }));
+      c.appendChild(btn("↓", "mini", function () { if (r.nextSibling) list.insertBefore(r.nextSibling, r); }));
+      c.appendChild(btn("✕", "mini", function () { if (act === r) act = null; r.remove(); }));
+      r.appendChild(c); list.appendChild(r); paint(r); return r;
+    }
+    items.forEach(function (it) { if (it && typeof it.t === "string") addRow(it); });
+    var pick = el("div", "ppick"); pick.appendChild(el("small", "hint", "اللوجو:"));
+    PLATS.forEach(function (p) {
+      var ch = platChip({ k: p[0] }); ch.classList.add("pk"); ch.setAttribute("role", "button"); ch.tabIndex = 0;
+      ch.addEventListener("click", function () { var r = act || addRow({ k: p[0] }); r._it.k = p[0]; r._it.logo = ""; paint(r); setAct(r); if (!r._t.value) r._t.focus(); });
+      pick.appendChild(ch);
+    });
+    var up = el("input"); up.type = "file"; up.accept = "image/*"; up.hidden = true;
+    up.addEventListener("change", function () {
+      var f = up.files[0]; if (!f) return; var r = act || addRow({ k: "" }); msg("جارٍ رفع اللوجو...");
+      uploadImage(f, "site", 160, "image/png").then(function (pth) { r._it.logo = pth; r._it.k = ""; paint(r); setAct(r); msg("اترفع اللوجو. متنساش تدوس حفظ."); }).catch(function (e) { msg(e.message || "فشل رفع اللوجو.", true); }).then(function () { up.value = ""; });
+    });
+    pick.appendChild(btn("⬆ رفع لوجو", "mini", function () { up.click(); })); pick.appendChild(up);
+    box.appendChild(pick);
+    box.appendChild(btn("+ بند", "mini", function () { if (list.children.length < 12) { var r = addRow({ k: "google" }); setAct(r); r._t.focus(); } }));
+    return { node: box, get: function () {
+      var out = [];
+      [].forEach.call(list.children, function (r) { var t = r._t.value.trim(); if (!t) return; var o = { id: r._it.id, t: t }; if (r._it.logo) o.logo = r._it.logo; else o.k = r._it.k || "google"; out.push(o); });
+      return out;
+    } };
+  }
   function mkList(spec, items) {
     var wrap = el("div", "lst"), rows = el("div", "lst"); wrap.appendChild(rows);
     function addRow(it) {
@@ -620,8 +688,14 @@
       var ctl = el("div", "ctl");
       ctl.appendChild(btn("↑", "mini", function () { if (r.previousSibling) rows.insertBefore(r, r.previousSibling); }));
       ctl.appendChild(btn("↓", "mini", function () { if (r.nextSibling) rows.insertBefore(r.nextSibling, r); }));
+      if (spec.k === "services") ctl.appendChild(btn("👁", "mini eye", function () { r.classList.toggle("hid"); this.title = r.classList.contains("hid") ? "إظهار الخدمة" : "إخفاء الخدمة"; }));
       ctl.appendChild(btn("✕", "mini", function () { r.remove(); }));
       r.appendChild(cells); r.appendChild(ctl); r._in = inputs; rows.appendChild(r);
+      if (spec.k === "services") {
+        if (it && it.hidden) r.classList.add("hid");
+        r.insertBefore(el("span", "hid-tag", "مخفية"), cells);
+        var ie = itemsEditor(it && Array.isArray(it.items) ? it.items : []); r.appendChild(ie.node); r._items = ie.get;
+      }
     }
     (items || []).forEach(addRow);
     wrap.appendChild(btn("+ إضافة", "mini", function () { if (!spec.max || rows.children.length < spec.max) addRow(spec.scalar ? "" : {}); }));
@@ -631,6 +705,7 @@
         if (spec.scalar) { var v = r._in[0].i.value.trim(); if (v) out.push(v); return; }
         var o = {}, any = false;
         r._in.forEach(function (x) { var v = x.i.value.trim(); if (v) any = true; o[x.c.k] = x.c.num ? (v === "" ? "" : Math.max(0, Math.round(+v))) : v; });
+        if (any && r._items) { var its = r._items(); if (its.length) o.items = its; if (r.classList.contains("hid")) o.hidden = 1; }
         if (any) { if (spec.track) o._o = r.dataset.orig || ""; if (r.dataset.dyn) { o._dyn = r.dataset.dyn; o._gen = r.dataset.gen; } out.push(o); }
       });
       return out;
@@ -658,7 +733,7 @@
               seen[s.title] = 1; if (!s.icon) s.icon = "⭐";
               if (s._o && s._o !== s.title) ctx.renames.push([s._o, s.title]);
             });
-            next.appsSvc = 1; // بعد أول حفظ للخدمات يُحترم اختيارك (لو حذفت خدمة المواقع أو التطبيقات ماترجعش لوحدها)
+            next.appsSvc = 1; next.itemsInit = 1; // بعد أول حفظ للخدمات يُحترم اختيارك (لو حذفت خدمة المواقع أو التطبيقات ماترجعش لوحدها)
           }
           if (spec.k === "stats") arr.forEach(function (s) { if (s.n === "" || !s.label) throw new Error("أكمل الرقم والوصف في كل سطر من الأرقام."); });
           if (spec.k === "social") arr.forEach(function (s) { if (!s.name || !/^https:\/\//i.test(s.url || "")) throw new Error("رابط السوشيال يجب أن يبدأ بـ https:// ومعه اسم."); });
@@ -745,7 +820,7 @@
     var next = JSON.parse(JSON.stringify(RAW)), ctx = { olds: [], renames: [] }, chain = Promise.resolve();
     FIELDS[tab].forEach(function (f) { chain = chain.then(function () { return f.collect(next, ctx); }); });
     chain.then(function () { return readFresh(); })
-      .then(function (fresh) { ["clients", "apps"].forEach(function (k) { if (k in fresh) next[k] = fresh[k]; else delete next[k]; }); return persist(next); })
+      .then(function (fresh) { ["clients", "apps", "workPlat"].forEach(function (k) { if (k in fresh) next[k] = fresh[k]; else delete next[k]; }); return persist(next); })
       .then(function () {
         return ctx.renames.reduce(function (p, rn) { return p.then(function () { return api("/rest/v1/works?cat=eq." + encodeURIComponent(rn[0]), { method: "PATCH", json: { cat: rn[1] } }); }); }, Promise.resolve());
       })
@@ -839,6 +914,7 @@
   });
   document.querySelectorAll("[data-save]").forEach(function (b) { b.addEventListener("click", function () { saveTab(b.dataset.save, b); }); });
   $("#wAdd").addEventListener("click", addWork);
+  $("#wCat").addEventListener("change", syncWPlat);
   $("#aAdd").addEventListener("click", addAd);
   $("#cAdd").addEventListener("click", addClient);
   $("#pAdd").addEventListener("click", addApp);

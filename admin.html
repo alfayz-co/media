@@ -49,6 +49,7 @@
       <h2>إضافة عمل جديد</h2>
       <label for="wTitle">عنوان العمل<input id="wTitle" maxlength="80"></label>
       <label for="wCat">الخدمة<select id="wCat"></select></label>
+      <label for="wPlat" id="wPlatL" hidden>المنصة <small class="hint">(الخدمة دي ليها بنود، اختار العمل ده تبع أنهي منصة)</small><select id="wPlat"></select></label>
       <label for="wType">النوع
         <select id="wType">
           <option value="image">صورة (ملف من جهازك)</option><option value="video">فيديو (ملف من جهازك)</option>
@@ -107,7 +108,7 @@
       <p class="hint">في الموقع يظهر <b>الشعار والاسم بس</b>، والضغط عليه مش بيفتح حاجة. الجوال والإيميل والمدينة والملاحظات بتتحفظ في جدول خاص مقفول على حسابك أنت بس، والزوار مايقدروش يشوفوها.</p>
       <p class="hint warn" id="cPrivWarn" hidden></p>
       <label for="cLogo">شعار العميل (يفضّل PNG شفاف)<input id="cLogo" type="file" accept="image/*"></label>
-      <label for="cName">اسم العميل أو الشركة<input id="cName" maxlength="60"></label>
+      <label for="cName">اسم العميل أو الشركة <small class="hint">(Enter = سطر جديد)</small><textarea id="cName" class="cname" maxlength="60" rows="2"></textarea></label>
       <div id="cBgHost"></div>
       <div class="two">
         <label for="cPhone">الجوال (خاص)<input id="cPhone" maxlength="30" dir="ltr" inputmode="tel"></label>
@@ -165,9 +166,9 @@
 </main>
 <script src="config.js"></script>
 <script src="logo.js"></script>
-<script src="lib.js?v=14"></script>
+<script src="lib.js?v=15"></script>
 <script src="auth.js"></script>
-<script src="admin.js?v=14"></script>
+<script src="admin.js?v=15"></script>
 <script src="notify.js"></script>
 </body>
 </html>
