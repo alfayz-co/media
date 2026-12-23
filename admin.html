@@ -48,6 +48,7 @@
     <section id="tab-works" class="panel">
       <h2>إضافة عمل جديد</h2>
       <label for="wTitle">عنوان العمل<input id="wTitle" maxlength="80"></label>
+      <label for="wTitleEn">العنوان بالإنجليزي (اختياري)<input id="wTitleEn" dir="ltr" maxlength="100" placeholder="English (optional)"></label>
       <label for="wCat">الخدمة<select id="wCat"></select></label>
       <label for="wPlat" id="wPlatL" hidden>المنصة <small class="hint">(الخدمة دي ليها بنود، اختار العمل ده تبع أنهي منصة)</small><select id="wPlat"></select></label>
       <label for="wType">النوع
@@ -68,7 +69,9 @@
     <section id="tab-ads" class="panel" hidden>
       <h2>إضافة عرض أو خبر</h2>
       <label for="aTitle">العنوان<input id="aTitle" maxlength="80" placeholder="عرض اليوم الوطني"></label>
+      <label for="aTitleEn">العنوان بالإنجليزي (اختياري)<input id="aTitleEn" dir="ltr" maxlength="100" placeholder="English (optional)"></label>
       <label for="aText">النص<textarea id="aText" rows="3" maxlength="240"></textarea></label>
+      <label for="aTextEn">النص بالإنجليزي (اختياري)<textarea id="aTextEn" dir="ltr" rows="2" maxlength="400" placeholder="English (optional)"></textarea></label>
       <div class="two">
         <label for="aStart">يبدأ في<input id="aStart" type="date"></label>
         <label for="aEnd">ينتهي في<input id="aEnd" type="date"></label>
@@ -109,6 +112,7 @@
       <p class="hint warn" id="cPrivWarn" hidden></p>
       <label for="cLogo">شعار العميل (يفضّل PNG شفاف)<input id="cLogo" type="file" accept="image/*"></label>
       <label for="cName">اسم العميل أو الشركة <small class="hint">(Enter = سطر جديد)</small><textarea id="cName" class="cname" maxlength="60" rows="2"></textarea></label>
+      <label for="cNameEn">الاسم بالإنجليزي (اختياري)<input id="cNameEn" dir="ltr" maxlength="100" placeholder="English (optional)"></label>
       <div id="cBgHost"></div>
       <div class="two">
         <label for="cPhone">الجوال (خاص)<input id="cPhone" maxlength="30" dir="ltr" inputmode="tel"></label>
@@ -127,7 +131,9 @@
       <p class="hint">يظهر في قسم «مواقع وتطبيقات من تصميمنا» في الصفحة الرئيسية. لما الزائر يدوس على اللوجو يفتح الموقع أو صفحة تحميل التطبيق في تبويب جديد.</p>
       <label for="pKind">النوع<select id="pKind"><option value="web">موقع إلكتروني</option><option value="app">تطبيق</option></select></label>
       <label for="pName">الاسم<input id="pName" maxlength="60"></label>
+      <label for="pNameEn">الاسم بالإنجليزي (اختياري)<input id="pNameEn" dir="ltr" maxlength="100" placeholder="English (optional)"></label>
       <label for="pText">وصف قصير (اختياري)<textarea id="pText" rows="2" maxlength="160"></textarea></label>
+      <label for="pTextEn">الوصف بالإنجليزي (اختياري)<textarea id="pTextEn" dir="ltr" rows="2" maxlength="400" placeholder="English (optional)"></textarea></label>
       <label for="pUrl" id="pUrlL">رابط الموقع (يبدأ بـ https://)<input id="pUrl" dir="ltr" maxlength="500" placeholder="https://..."></label>
       <label for="pLogo">اللوجو (يفضّل PNG شفاف)<input id="pLogo" type="file" accept="image/*"></label>
       <button class="btn" id="pAdd" type="button">إضافة</button>
@@ -166,9 +172,9 @@
 </main>
 <script src="config.js"></script>
 <script src="logo.js"></script>
-<script src="lib.js?v=16"></script>
+<script src="lib.js?v=17"></script>
 <script src="auth.js"></script>
-<script src="admin.js?v=16"></script>
+<script src="admin.js?v=17"></script>
 <script src="notify.js"></script>
 </body>
 </html>

@@ -97,6 +97,15 @@
     if (!id || (wpOf(id) || "") === (v || "")) return Promise.resolve();
     return siteUpdate(function (d) { var m = A.isObj(d.workPlat) ? d.workPlat : {}; if (v) m[id] = v; else delete m[id]; d.workPlat = m; });
   }
+  // الأسماء بالإنجليزي (اختياري): خريطة «النص العربي ← الإنجليزي» في site_settings.data.en، والموقع بيستخدمها في النسخة الإنجليزية
+  function enOf(ar) { var m = RAW && A.isObj(RAW.en) ? RAW.en : {}, k = String(ar || "").trim(); return k && typeof m[k] === "string" ? m[k] : ""; }
+  function enPut(d, pairs) {
+    var m = A.isObj(d.en) ? d.en : {};
+    pairs.forEach(function (p) { var k = String(p[0] || "").trim(), v = String(p[1] || "").trim().slice(0, 400); if (!k || k.length > 600 || k === "__proto__" || k === "constructor" || k === "prototype") return; if (v) m[k] = v; else delete m[k]; });
+    d.en = m;
+  }
+  function setEn(pairs) { var need = pairs.some(function (p) { return enOf(p[0]) !== String(p[1] || "").trim(); }); return need ? siteUpdate(function (d) { enPut(d, pairs); }) : Promise.resolve(); }
+  function enIn(v, area) { var i = el(area ? "textarea" : "input"); if (area) i.rows = 2; i.dir = "ltr"; i.maxLength = area ? 400 : 100; i.value = v || ""; i.placeholder = "English (optional)"; return i; }
   function syncWPlat() { var has = platSelect($("#wPlat"), $("#wCat").value, $("#wPlat").value); $("#wPlatL").hidden = !has; }
   function field(label, input) { var l = el("label", "", label); l.appendChild(input); return l; }
 
@@ -131,7 +140,8 @@
     var ef = el("div", "ef");
     var t = el("input"); t.maxLength = 80; t.value = w.title;
     var c = el("select"); catSelect(c, w.cat);
-    ef.appendChild(field("العنوان", t)); ef.appendChild(field("الخدمة", c));
+    var te = enIn(enOf(w.title));
+    ef.appendChild(field("العنوان", t)); ef.appendChild(field("العنوان بالإنجليزي (اختياري)", te)); ef.appendChild(field("الخدمة", c));
     var ps = el("select"), pl = field("المنصة", ps); ef.appendChild(pl);
     function syncP() { pl.hidden = !platSelect(ps, c.value, ps.value || wpOf(w.id)); }
     syncP(); c.addEventListener("change", syncP);
@@ -149,6 +159,7 @@
         .then(function () { return th && th.files[0] ? uploadImage(th.files[0], "works", 1200).then(function (p) { patch.thumb = p; oldThumb = w.thumb; }) : null; });
       prep.then(function () { return api("/rest/v1/works?id=eq." + encodeURIComponent(w.id), { method: "PATCH", json: patch }); })
         .then(function () { return setWorkPlat(w.id, pl.hidden ? "" : ps.value); })
+        .then(function () { return setEn([[title, te.value]]); })
         .then(function () { return oldThumb ? removeObj(oldThumb) : null; })
         .then(function () { return readRows("works"); })
         .then(function (rows) { drawWorks(rows); msg("تم حفظ التعديل."); })
@@ -174,8 +185,9 @@
     var plv = $("#wPlatL").hidden ? "" : $("#wPlat").value;
     prep.then(function () { return api("/rest/v1/works", { method: "POST", json: row }); })
       .then(function (rows) { var nid = Array.isArray(rows) && rows[0] && rows[0].id; return plv && nid ? setWorkPlat(nid, plv) : null; })
+      .then(function () { var we = $("#wTitleEn") ? $("#wTitleEn").value.trim() : ""; return we ? setEn([[title, we]]) : null; })
       .then(function () { return readRows("works"); })
-      .then(function (rows) { drawWorks(rows); ["#wTitle", "#wFile", "#wYt", "#wThumb"].forEach(function (s) { $(s).value = ""; }); msg(warn ? "تمت الإضافة. تيك توك مرجعش الرابط الكامل للرابط المختصر ده، فهيظهر زرار فتح في تيك توك. لو عايزه يشتغل جوه الموقع افتح الفيديو وانسخ الرابط الكامل." : "تمت الإضافة وتظهر في الموقع فوراً."); })
+      .then(function (rows) { drawWorks(rows); ["#wTitle", "#wTitleEn", "#wFile", "#wYt", "#wThumb"].forEach(function (s) { if ($(s)) $(s).value = ""; }); msg(warn ? "تمت الإضافة. تيك توك مرجعش الرابط الكامل للرابط المختصر ده، فهيظهر زرار فتح في تيك توك. لو عايزه يشتغل جوه الموقع افتح الفيديو وانسخ الرابط الكامل." : "تمت الإضافة وتظهر في الموقع فوراً."); })
       .catch(function (e) { msg(e.message || "فشل الرفع.", true); }).then(function () { lock(b, false); });
   }
   function removeWork(w, b) {
@@ -214,7 +226,8 @@
     var im = el("input"); im.type = "file"; im.accept = "image/*";
     var pop = el("input"); pop.type = "checkbox"; pop.checked = !!a.popup;
     var pl = el("label", "chk"); pl.appendChild(pop); pl.appendChild(document.createTextNode(" يظهر كنافذة منبثقة"));
-    ef.appendChild(field("العنوان", t)); ef.appendChild(field("النص", x)); ef.appendChild(field("يبدأ في", s)); ef.appendChild(field("ينتهي في", e));
+    var tE = enIn(enOf(a.title)), xE = enIn(enOf(a.text), 1);
+    ef.appendChild(field("العنوان", t)); ef.appendChild(field("العنوان بالإنجليزي (اختياري)", tE)); ef.appendChild(field("النص", x)); ef.appendChild(field("النص بالإنجليزي (اختياري)", xE)); ef.appendChild(field("يبدأ في", s)); ef.appendChild(field("ينتهي في", e));
     ef.appendChild(field("نص الزر", bt)); ef.appendChild(field("تغيير الصورة (اختياري)", im)); ef.appendChild(pl);
     var acts = el("div", "acts");
     var save = btn("حفظ", "btn small", function () {
@@ -226,6 +239,7 @@
       var prep = im.files[0] ? uploadImage(im.files[0], "ads", 1600).then(function (p) { patch.image = p; old = a.image; }) : Promise.resolve();
       prep.then(function () { return api("/rest/v1/ads?id=eq." + encodeURIComponent(a.id), { method: "PATCH", json: patch }); })
         .then(function () { return old ? removeObj(old) : null; })
+        .then(function () { return setEn([[patch.title, tE.value], [patch.text, xE.value]]); })
         .then(function () { return readRows("ads"); })
         .then(function (rows) { drawAds(rows); msg("تم حفظ التعديل."); })
         .catch(function (er) { msg(er.message || "فشل الحفظ.", true); }).then(function () { lock(save, false); });
@@ -243,8 +257,9 @@
     var prep = img ? uploadImage(img, "ads", 1600) : Promise.resolve("");
     prep.then(function (p) {
       return api("/rest/v1/ads", { method: "POST", json: { title: title, text: text, image: p, btn_text: $("#aBtn").value.trim() || "تواصل معنا", btn_url: $("#aUrl").value, start_date: start || null, end_date: end || null, popup: $("#aPop").checked } });
-    }).then(function () { return readRows("ads"); })
-      .then(function (rows) { drawAds(rows); ["#aTitle", "#aText", "#aStart", "#aEnd", "#aImg"].forEach(function (s) { $(s).value = ""; }); msg("تم نشر العرض وهو يظهر في الموقع فوراً."); })
+    }).then(function () { var p = [[title, $("#aTitleEn") ? $("#aTitleEn").value : ""], [text, $("#aTextEn") ? $("#aTextEn").value : ""]].filter(function (x) { return String(x[1]).trim(); }); return p.length ? setEn(p) : null; })
+      .then(function () { return readRows("ads"); })
+      .then(function (rows) { drawAds(rows); ["#aTitleEn", "#aTextEn"].forEach(function (s) { if ($(s)) $(s).value = ""; }); ["#aTitle", "#aText", "#aStart", "#aEnd", "#aImg"].forEach(function (s) { $(s).value = ""; }); msg("تم نشر العرض وهو يظهر في الموقع فوراً."); })
       .catch(function (e) { msg(e.message || "فشل النشر.", true); }).then(function () { lock(b, false); });
   }
   function removeAd(a, b) {
@@ -409,11 +424,11 @@
     if (dupName(RAW, name)) return msg("الاسم ده موجود قبل كده: " + name + ". عدّله من القايمة بدل ما تضيفه تاني.", true);
     var b = $("#cAdd"), id = newId(), logo = ""; lock(b, true); msg("جارٍ الحفظ...");
     (file ? uploadImage(file, "clients", 600, "image/png").then(function (p) { logo = p; }) : Promise.resolve())
-      .then(function () { return siteUpdate(function (d) { if (dupName(d, name)) throw new Error("الاسم ده موجود قبل كده: " + name); var row = { id: id, name: name, logo: logo }; var bgv = addBg ? addBg.get() : ""; if (bgv) row.bg = bgv; d.clients = (Array.isArray(d.clients) ? d.clients : []).concat([row]); }); })
+      .then(function () { return siteUpdate(function (d) { if (dupName(d, name)) throw new Error("الاسم ده موجود قبل كده: " + name); var row = { id: id, name: name, logo: logo }; var bgv = addBg ? addBg.get() : ""; if (bgv) row.bg = bgv; d.clients = (Array.isArray(d.clients) ? d.clients : []).concat([row]); var ce = $("#cNameEn") ? $("#cNameEn").value.trim() : ""; if (ce) enPut(d, [[name, ce]]); }); })
       .then(function () { return savePriv(id, name, pf); })
       .then(function (ok) {
         drawClients();
-        ["#cName", "#cLogo"].forEach(function (s) { $(s).value = ""; }); if (addBg) { addBg.setLogo(""); addBg.setName(""); }
+        ["#cName", "#cNameEn", "#cLogo"].forEach(function (s) { if ($(s)) $(s).value = ""; }); if (addBg) { addBg.setLogo(""); addBg.setName(""); }
         if (ok) { ["#cPhone", "#cEmail", "#cCity", "#cNotes"].forEach(function (s) { $(s).value = ""; }); msg("تمت إضافة العميل ويظهر في الموقع (الشعار والاسم بس)."); }
         else msg("الشعار والاسم اتحفظوا، لكن البيانات الخاصة ماتحفظتش لأن جدول client_info لسه مش موجود. سيبتها مكتوبة في الخانات.", true);
       })
@@ -425,7 +440,8 @@
     t.maxLength = 60; t.rows = 2; t.className = "cname"; t.value = g.main.name.trim(); lf.type = "file"; lf.accept = "image/*";
     var iw = el("div", "imgf"), lb = logoBox(g.logo, g.main.name); iw.appendChild(lb); iw.appendChild(lf);
     if (g.logo) iw.appendChild(btn("إزالة الشعار", "mini", function () { rmLogo = true; lf.value = ""; lb.textContent = t.value.trim().charAt(0); }));
-    ef.appendChild(field("اسم العميل", t)); var lw = el("div"); lw.appendChild(el("b", "", "الشعار")); lw.appendChild(iw); ef.appendChild(lw);
+    var tEn = enIn(enOf(g.main.name));
+    ef.appendChild(field("اسم العميل", t)); ef.appendChild(field("الاسم بالإنجليزي (اختياري)", tEn)); var lw = el("div"); lw.appendChild(el("b", "", "الشعار")); lw.appendChild(iw); ef.appendChild(lw);
     var bgp = bgPicker(g.bg, g.main.name.trim(), g.logo && String(g.logo).indexOf(PUB) === 0 ? g.logo : ""); ef.appendChild(bgp.node);
     lf.addEventListener("change", function () { bgp.suggest(lf.files[0]); });
     t.addEventListener("input", function () { bgp.setName(t.value.trim()); });
@@ -450,7 +466,7 @@
               if (newLogo) c.logo = newLogo; else if (rmLogo) delete c.logo; else if (!c.logo && oldLogo) c.logo = oldLogo;
               if (first) { if (!c.id) c.id = id; else id = c.id; first = false; }
             });
-            d.clients = list;
+            d.clients = list; enPut(d, [[name, tEn.value]]);
           });
         })
         .then(function () { return savePriv(id, name, pv); })
@@ -521,8 +537,8 @@
     try { checkUrl(url); } catch (e) { return msg(e.message, true); }
     var b = $("#pAdd"), logo = ""; lock(b, true); msg("جارٍ الحفظ...");
     (file ? uploadImage(file, "apps", 600, "image/png").then(function (p) { logo = p; }) : Promise.resolve())
-      .then(function () { return siteUpdate(function (d) { d.apps = (Array.isArray(d.apps) ? d.apps : []).concat([{ id: newId(), kind: kind, name: name, text: text, url: url, logo: logo }]); }); })
-      .then(function () { drawApps(); ["#pName", "#pText", "#pUrl", "#pLogo"].forEach(function (s) { $(s).value = ""; }); msg("تمت الإضافة وتظهر في الموقع."); })
+      .then(function () { return siteUpdate(function (d) { d.apps = (Array.isArray(d.apps) ? d.apps : []).concat([{ id: newId(), kind: kind, name: name, text: text, url: url, logo: logo }]); enPut(d, [[name, $("#pNameEn") ? $("#pNameEn").value : ""], [text, $("#pTextEn") ? $("#pTextEn").value : ""]].filter(function (x) { return String(x[1]).trim(); })); }); })
+      .then(function () { drawApps(); ["#pName", "#pText", "#pNameEn", "#pTextEn", "#pUrl", "#pLogo"].forEach(function (s) { if ($(s)) $(s).value = ""; }); msg("تمت الإضافة وتظهر في الموقع."); })
       .catch(function (e) { if (logo) removeObj(logo); msg(e.message || "فشل الحفظ.", true); }).then(function () { lock(b, false); });
   }
   function editApp(a, row) {
@@ -532,7 +548,8 @@
     t.maxLength = 60; t.value = a.name; x.rows = 2; x.maxLength = 160; x.value = a.text || ""; u.dir = "ltr"; u.maxLength = 500; u.value = a.url; lf.type = "file"; lf.accept = "image/*";
     var ul = field(urlLabel(k.value), u); k.addEventListener("change", function () { ul.firstChild.textContent = urlLabel(k.value); });
     var iw = el("div", "imgf"); iw.appendChild(logoBox(a.logo, a.name)); iw.appendChild(lf);
-    ef.appendChild(field("النوع", k)); ef.appendChild(field("الاسم", t)); ef.appendChild(field("الوصف", x)); ef.appendChild(ul);
+    var tEn = enIn(enOf(a.name)), xEn = enIn(enOf(a.text), 1);
+    ef.appendChild(field("النوع", k)); ef.appendChild(field("الاسم", t)); ef.appendChild(field("الاسم بالإنجليزي (اختياري)", tEn)); ef.appendChild(field("الوصف", x)); ef.appendChild(field("الوصف بالإنجليزي (اختياري)", xEn)); ef.appendChild(ul);
     var lw = el("div"); lw.appendChild(el("b", "", "تغيير اللوجو (اختياري)")); lw.appendChild(iw); ef.appendChild(lw);
     var acts = el("div", "acts");
     var save = btn("حفظ", "btn small", function () {
@@ -542,7 +559,7 @@
       try { checkUrl(url); } catch (e) { return msg(e.message, true); }
       lock(save, true); msg("جارٍ الحفظ...");
       (file ? uploadImage(file, "apps", 600, "image/png").then(function (p) { newLogo = p; }) : Promise.resolve())
-        .then(function () { return siteUpdate(function (d) { (Array.isArray(d.apps) ? d.apps : []).forEach(function (o) { if (o && o.id === a.id) { o.kind = k.value === "app" ? "app" : "web"; o.name = name; o.text = x.value.trim(); o.url = url; if (newLogo) o.logo = newLogo; } }); }); })
+        .then(function () { return siteUpdate(function (d) { (Array.isArray(d.apps) ? d.apps : []).forEach(function (o) { if (o && o.id === a.id) { o.kind = k.value === "app" ? "app" : "web"; o.name = name; o.text = x.value.trim(); o.url = url; if (newLogo) o.logo = newLogo; } }); enPut(d, [[name, tEn.value], [x.value.trim(), xEn.value]]); }); })
         .then(function () { if (newLogo && a.logo && !logoUsed(RAW, a.logo)) removeObj(a.logo); drawApps(); msg("تم حفظ التعديل."); })
         .catch(function (e) { if (newLogo) removeObj(newLogo); msg(e.message || "فشل الحفظ.", true); }).then(function () { lock(save, false); });
     });
@@ -596,7 +613,7 @@
       { k: "texts.offersEmpty", l: "نص عند عدم وجود عروض", area: 1, m: 300 }
     ],
     services: [
-      { k: "services", l: "الخدمات", list: 1, track: "title", min: 1, max: 20, cols: [{ k: "icon", l: "أيقونة", m: 4 }, { k: "title", l: "اسم الخدمة", m: 40 }, { k: "text", l: "الوصف", m: 200 }, { k: "media", l: "صورة/فيديو للبطاقة (رابط، اختياري)", m: 400, dir: 1 }] }
+      { k: "services", l: "الخدمات", list: 1, track: "title", min: 1, max: 20, cols: [{ k: "icon", l: "أيقونة", m: 4 }, { k: "title", l: "اسم الخدمة", m: 40 }, { k: "text", l: "الوصف", m: 200 }, { k: "titleEn", l: "اسم الخدمة بالإنجليزي (اختياري)", m: 60, dir: 1 }, { k: "textEn", l: "الوصف بالإنجليزي (اختياري)", m: 300, dir: 1 }, { k: "media", l: "صورة/فيديو للبطاقة (رابط، اختياري)", m: 400, dir: 1 }] }
     ],
     brand: [
       { k: "name", l: "اسم الشركة", m: 40 }, { k: "tagline", l: "الشعار النصي (يظهر فوق العنوان)", m: 80 },
@@ -820,7 +837,7 @@
     var next = JSON.parse(JSON.stringify(RAW)), ctx = { olds: [], renames: [] }, chain = Promise.resolve();
     FIELDS[tab].forEach(function (f) { chain = chain.then(function () { return f.collect(next, ctx); }); });
     chain.then(function () { return readFresh(); })
-      .then(function (fresh) { ["clients", "apps", "workPlat"].forEach(function (k) { if (k in fresh) next[k] = fresh[k]; else delete next[k]; }); return persist(next); })
+      .then(function (fresh) { ["clients", "apps", "workPlat", "en"].forEach(function (k) { if (k in fresh) next[k] = fresh[k]; else delete next[k]; }); return persist(next); })
       .then(function () {
         return ctx.renames.reduce(function (p, rn) { return p.then(function () { return api("/rest/v1/works?cat=eq." + encodeURIComponent(rn[0]), { method: "PATCH", json: { cat: rn[1] } }); }); }, Promise.resolve());
       })

@@ -261,9 +261,22 @@
     while (j < apps.length) out.push(apps[j++]);
     return out;
   }
+  // كارت صفحة أعمالنا: اللوجو في مربع، سهم ↑ «اضغط على اللوجو…»، الاسم ونوعه
+  function appBox(w) {
+    var c = el("article", "app-c wapp"), lg = el("a", "app-lg"); lg.href = w.url; lg.target = "_blank"; lg.rel = "noopener noreferrer";
+    lg.setAttribute("aria-label", (w.kind === "app" ? "تحميل تطبيق " : "فتح موقع ") + w.title);
+    if (w.logo && safePath(w.logo)) { var im = new Image(); im.src = w.logo; im.alt = w.title; im.loading = "lazy"; im.draggable = false; lg.appendChild(im); }
+    else lg.appendChild(el("span", "cl-ini", w.title.charAt(0)));
+    c.appendChild(lg);
+    var h = el("div", "app-hint"); h.appendChild(el("i", "", "↑")); h.appendChild(el("span", "", w.kind === "app" ? "اضغط على اللوجو لتحميل التطبيق" : "اضغط على اللوجو لفتح الموقع"));
+    c.appendChild(h); c.appendChild(el("h3", "", w.title));
+    if (w.text) c.appendChild(el("p", "", w.text));
+    c.appendChild(el("span", "tg", w.kind === "app" ? "تطبيق" : "موقع إلكتروني"));
+    return c;
+  }
   function card(w, idx, opt) {
     opt = opt || {};
-    if (w._app) return appCard(w, opt);
+    if (w._app) return opt.box ? appBox(w) : appCard(w, opt);
     var b = el("button", "item"); b.type = "button";
     if (opt.clone) { b.tabIndex = -1; b.setAttribute("aria-hidden", "true"); }
     b.appendChild(media(w, idx, opt.eager));
@@ -502,7 +515,8 @@
     }
     var nums = stats.querySelectorAll("[data-count]");
     function countUp(n) {
-      var t = +n.dataset.count, s = null, dur = 1800;
+      if (n.dataset.done) return; n.dataset.done = "1";
+      var t = +n.dataset.count, s = null, dur = 2200;
       if (reduced) { n.textContent = t + "+"; return; }
       requestAnimationFrame(function step(ts) {
         s = s || ts; var p = Math.min((ts - s) / dur, 1), e = 1 - Math.pow(1 - p, 3);
@@ -510,11 +524,14 @@
         if (p < 1) requestAnimationFrame(step);
       });
     }
+    // العدّ يبدأ لما الزائر يشوف الأرقام فعلاً: بعد ما الصفحة تستقر (شريط الأعمال يحمّل ويزق الأرقام لتحت)، والرقم ظاهر كله في الشاشة
     if ("IntersectionObserver" in window) {
       var io = new IntersectionObserver(function (es) {
         es.forEach(function (e) { if (e.isIntersecting) { io.unobserve(e.target); countUp(e.target); } });
-      }, { threshold: 0.4 });
-      nums.forEach(function (n) { io.observe(n); });
+      }, { threshold: 1 });
+      var armed = false, arm = function () { if (armed) return; armed = true; nums.forEach(function (n) { io.observe(n); }); };
+      if (document.readyState === "complete") setTimeout(arm, 900); else window.addEventListener("load", function () { setTimeout(arm, 900); });
+      setTimeout(arm, 4000);
     } else nums.forEach(function (n) { n.textContent = n.dataset.count + "+"; });
 
     // العروض (3 كحد أقصى) + النافذة المنبثقة
@@ -773,7 +790,7 @@
       }
       var g = $("#wGrid"); g.textContent = "";
       $("#empty").hidden = list.length > 0;
-      list.forEach(function (w, i) { g.appendChild(card(w, i)); });
+      list.forEach(function (w, i) { g.appendChild(card(w, i, { box: true })); });
     }
     drawTabs();
     loadWorks().then(function (rows) { all = rows; drawTabs(); drawGrid(); });
@@ -844,30 +861,30 @@
     return s;
   }
   var KW = {
-    support: ["خدمه العملا", "خدمه عملا", "خدمة العملاء", "الدعم الفني", "دعم فني", "دعم", "موظف", "حد يرد", "حد يكلمني", "اكلم حد", "اكلمكم", "كلمني", "كلموني", "انسان", "شخص حقيقي", "مسؤول", "المدير", "شكوي", "مشكله", "استفسار خاص", "تحدث مع", "اتواصل مع حد", "اتكلم مع"],
-    price: ["سعر", "اسعار", "بكام", "بكم", "كم سعر", "كم يكلف", "تكلفه", "تكلف", "كم التكلفه", "عرض سعر", "ميزانيه", "باقه", "باقات", "فلوس", "رسوم", "غالي", "رخيص"],
-    contact: ["تواصل", "اتواصل", "رقم", "رقمكم", "واتساب", "واتس", "جوال", "موبايل", "اتصال", "اتصل", "هاتف", "تلفون", "ايميل", "بريد"],
-    hours: ["مواعيد", "دوام", "ساعات العمل", "اوقات العمل", "متي تفتحون", "فاتحين", "مفتوحين", "الساعه كام", "وقت الدوام"],
-    address: ["عنوان", "عنوانكم", "مكانكم", "وين", "فين", "موقعكم فين", "موقعكم وين", "لوكيشن", "الفرع", "مقركم"],
-    works: ["اعمال", "اعمالكم", "شغلكم", "نماذج", "بورتفوليو", "سابقه", "معرض", "شغل سابق", "امثله"],
-    offers: ["عروض", "عرض خاص", "خصم", "خصومات", "تخفيض", "اوفر"],
-    services: ["خدمات", "خدماتكم", "تقدمون", "تشتغلون", "بتعملوا", "تعملون", "ايش تسوون", "ايه اللي بتعملوه"],
-    portal: ["بوابه العملا", "متابعه مشروعي", "مشروعي", "حسابي", "دخول العميل"],
-    time: ["مده", "كم يوم", "تسليم", "امتي يخلص", "متي يخلص", "قد ايه"],
-    hi: ["السلام", "سلام", "اهلا", "مرحبا", "هلا", "هاي", "صباح", "مساء", "hello", "hi"],
-    thanks: ["شكرا", "تسلم", "مشكور", "يعطيك العافيه", "تمام", "جزاك الله"],
-    want: ["عايز", "عاوز", "ابغي", "ابغا", "ابي", "بدي", "محتاج", "حابب", "اريد", "نبغي"]
+    support: ["خدمه العملا", "خدمه عملا", "خدمة العملاء", "الدعم الفني", "دعم فني", "دعم", "موظف", "حد يرد", "حد يكلمني", "اكلم حد", "اكلمكم", "كلمني", "كلموني", "انسان", "شخص حقيقي", "مسؤول", "المدير", "شكوي", "مشكله", "استفسار خاص", "تحدث مع", "اتواصل مع حد", "اتكلم مع", "support", "agent", "human", "real person", "talk to someone", "customer service", "manager", "complaint", "problem"],
+    price: ["سعر", "اسعار", "بكام", "بكم", "كم سعر", "كم يكلف", "تكلفه", "تكلف", "كم التكلفه", "عرض سعر", "ميزانيه", "باقه", "باقات", "فلوس", "رسوم", "غالي", "رخيص", "price", "prices", "pricing", "cost", "how much", "quote", "budget", "package", "fee"],
+    contact: ["تواصل", "اتواصل", "رقم", "رقمكم", "واتساب", "واتس", "جوال", "موبايل", "اتصال", "اتصل", "هاتف", "تلفون", "ايميل", "بريد", "contact", "phone", "number", "whatsapp", "call", "email", "mobile"],
+    hours: ["مواعيد", "دوام", "ساعات العمل", "اوقات العمل", "متي تفتحون", "فاتحين", "مفتوحين", "الساعه كام", "وقت الدوام", "hours", "open", "opening", "working hours", "when are you open"],
+    address: ["عنوان", "عنوانكم", "مكانكم", "وين", "فين", "موقعكم فين", "موقعكم وين", "لوكيشن", "الفرع", "مقركم", "address", "location", "where", "office", "located"],
+    works: ["اعمال", "اعمالكم", "شغلكم", "نماذج", "بورتفوليو", "سابقه", "معرض", "شغل سابق", "امثله", "work", "portfolio", "examples", "samples", "projects", "previous work"],
+    offers: ["عروض", "عرض خاص", "خصم", "خصومات", "تخفيض", "اوفر", "offer", "offers", "discount", "deal", "sale"],
+    services: ["خدمات", "خدماتكم", "تقدمون", "تشتغلون", "بتعملوا", "تعملون", "ايش تسوون", "ايه اللي بتعملوه", "services", "service", "what do you do", "what do you offer"],
+    portal: ["بوابه العملا", "متابعه مشروعي", "مشروعي", "حسابي", "دخول العميل", "client portal", "my project", "my account", "login"],
+    time: ["مده", "كم يوم", "تسليم", "امتي يخلص", "متي يخلص", "قد ايه", "how long", "delivery", "deadline", "days", "time"],
+    hi: ["السلام", "سلام", "اهلا", "مرحبا", "هلا", "هاي", "صباح", "مساء", "hello", "hi", "hey", "good morning", "good evening", "salam"],
+    thanks: ["شكرا", "تسلم", "مشكور", "يعطيك العافيه", "تمام", "جزاك الله", "thanks", "thank you", "thx", "great", "ok"],
+    want: ["عايز", "عاوز", "ابغي", "ابغا", "ابي", "بدي", "محتاج", "حابب", "اريد", "نبغي", "want", "need", "looking for", "would like", "i want"]
   };
   var SVC_KW = {
-    mic: ["برنامج", "برامج", "بودكاست", "podcast", "تلفزيون", "حلقه", "حلقات", "استوديو", "لقاء"],
-    ads: ["اعلان", "اعلانات", "دعايه", "بروموشن", "ريلز", "ريل", "برومو"],
-    mkt: ["تسويق", "سبونسر", "اسبونسر", "رعايه", "حمله", "انفلونسر", "مشاهير", "ماركتنج"],
-    events: ["حفل", "حفله", "حفلات", "فرح", "زفاف", "عرس", "مؤتمر", "معرض", "فعاليه", "فعاليات", "تغطيه", "مناسبه", "تخرج"],
-    cut: ["مونتاج", "مونتير", "ايديت", "edit", "تعديل فيديو", "تقطيع"],
-    gfx: ["جرافيك", "جرافكس", "لوجو", "شعار", "هويه", "موشن", "بوست", "بوستات", "سوشيال", "تصاميم"],
-    home: ["عقار", "عقارات", "فيلا", "شقه", "بيت", "عماره", "درون", "طياره", "مسيره", "مشروع سكني", "استراحه"],
-    web: ["موقع الكتروني", "مواقع", "ويب", "ويبسايت", "website", "متجر", "متجر الكتروني", "صفحه هبوط", "لاندينج", "موقع لشركتي", "موقع لشركه", "سايت"],
-    app: ["تطبيق", "تطبيقات", "ابلكيشن", "ابليكيشن", "ابلكيشين", "اندرويد", "ايفون", "app", "اب للجوال", "برمجه تطبيق"]
+    mic: ["برنامج", "برامج", "بودكاست", "podcast", "تلفزيون", "حلقه", "حلقات", "استوديو", "لقاء", "show", "tv", "episode", "studio", "interview"],
+    ads: ["اعلان", "اعلانات", "دعايه", "بروموشن", "ريلز", "ريل", "برومو", "ad", "ads", "advert", "commercial", "promo", "reel", "reels"],
+    mkt: ["تسويق", "سبونسر", "اسبونسر", "رعايه", "حمله", "انفلونسر", "مشاهير", "ماركتنج", "marketing", "sponsor", "sponsorship", "campaign", "influencer"],
+    events: ["حفل", "حفله", "حفلات", "فرح", "زفاف", "عرس", "مؤتمر", "معرض", "فعاليه", "فعاليات", "تغطيه", "مناسبه", "تخرج", "event", "events", "party", "wedding", "conference", "exhibition", "graduation", "coverage"],
+    cut: ["مونتاج", "مونتير", "ايديت", "edit", "تعديل فيديو", "تقطيع", "editing", "editor", "video edit", "montage"],
+    gfx: ["جرافيك", "جرافكس", "لوجو", "شعار", "هويه", "موشن", "بوست", "بوستات", "سوشيال", "تصاميم", "graphic", "graphics", "design", "logo", "branding", "identity", "motion", "social media"],
+    home: ["عقار", "عقارات", "فيلا", "شقه", "بيت", "عماره", "درون", "طياره", "مسيره", "مشروع سكني", "استراحه", "real estate", "property", "villa", "apartment", "house", "building", "drone"],
+    web: ["موقع الكتروني", "مواقع", "ويب", "ويبسايت", "website", "متجر", "متجر الكتروني", "صفحه هبوط", "لاندينج", "موقع لشركتي", "موقع لشركه", "سايت", "site", "web", "store", "online store", "landing page", "ecommerce"],
+    app: ["تطبيق", "تطبيقات", "ابلكيشن", "ابليكيشن", "ابلكيشين", "اندرويد", "ايفون", "app", "اب للجوال", "برمجه تطبيق", "apps", "application", "android", "iphone", "ios", "mobile app"]
   };
   function svcKind(title) {
     var t = String(title || ""), ak = ALF.appKind(t); if (ak) return ak;
@@ -993,5 +1010,13 @@
   else if (PAGE === "works") initWorks();
   else if (PAGE === "offers") initOffers();
   }
-  ALF.loadSettings(C).then(function (o) { C = ALF.withAppSvcs(ALF.merge(C, o), o); main(); });
+  ALF.loadSettings(C).then(function (o) {
+    C = ALF.withAppSvcs(ALF.merge(C, o), o);
+    if (window.ALF_I18N) { // الأسماء بالإنجليزي اللي كريم بيكتبها في لوحة الإدارة
+      var em = {}; if (C.en && typeof C.en === "object") Object.keys(C.en).forEach(function (k) { em[k] = C.en[k]; });
+      (C.services || []).forEach(function (s) { if (s && s.title && s.titleEn) em[s.title] = s.titleEn; if (s && s.text && s.textEn) em[s.text] = s.textEn; });
+      window.ALF_I18N.add(em);
+    }
+    main();
+  });
 })();
