@@ -601,17 +601,23 @@
       });
       // دايرة دهبي ثابتة ورا اللوجو، والخطوط لازقة فيها
       svg.appendChild(E("circle", { cx: C[0].toFixed(1), cy: C[1].toFixed(1), r: R.toFixed(1), "class": "tr-ring" }));
+      // الخيط بيطلع من الشريحة لحد اللوجو، ووهو ماشي ديله بيختفي واحدة واحدة لحد ما يختفي خالص، وبعدين يعيد من الأول
       routes.forEach(function (rt0, i) {
-        svg.appendChild(E("path", { d: rt0.d, "class": "tb" }));
-        // نبضة النور اللي بتمشي على الخط من الشريحة للوجو
-        var lp = E("path", { d: rt0.d, "class": "tl" }); svg.appendChild(lp); lp.style.setProperty("--L", lp.getTotalLength().toFixed(1) + "px"); lp.style.setProperty("--d", (i * 0.05).toFixed(2) + "s");
+        var probe = E("path", { d: rt0.d }); svg.appendChild(probe); var L = probe.getTotalLength(); svg.removeChild(probe);
+        var S = L * 0.85; // الخيط بيفضل كامل من الشريحة، ويبدأ يتمسح من عند الشريحة لما راسه يبقى قرب اللوجو
+        [["tb", S], ["tl", 34]].forEach(function (ly) {
+          var pth = E("path", { d: rt0.d, "class": ly[0] }), seg = ly[1];
+          pth.style.setProperty("--L", L.toFixed(1) + "px"); pth.style.setProperty("--g", seg.toFixed(1) + "px");
+          pth.style.setProperty("--o0", seg.toFixed(1) + "px"); pth.style.setProperty("--o1", (seg - L - S).toFixed(1) + "px");
+          pth.style.setProperty("--d", (i * 0.05).toFixed(2) + "s"); svg.appendChild(pth);
+        });
       });
     }
     // الخطوط بتترسم مرة واحدة من الشريحة لحد اللوجو، وأول ما توصل اللوجو ينوّر كأنه أخد طاقة، وبعدين نبضة طاقة خفيفة كل 7 ثواني
     // الدورة كل 7 ثواني: الشريحة تنوّر (0 - 0.9 ث)، النور يمشي في الخطوط (0.9 - 2.1 ث)، يوصل اللوجو فينوّر كأنه أخد طاقة
     function charge() { orbit.classList.add("charged"); setTimeout(function () { orbit.classList.remove("charged"); }, 1100); }
     orbit.classList.add("ai-on");
-    if (!reduced) { $(".ai-chip").classList.add("ai-cyc"); host.classList.add("ai-cyc"); setTimeout(function () { charge(); setInterval(charge, 7000); }, 2100); }
+    if (!reduced) { $(".ai-chip").classList.add("ai-cyc"); host.classList.add("ai-cyc"); setTimeout(function () { charge(); setInterval(charge, 7000); }, 2300); }
     draw(); var rt; window.addEventListener("resize", function () { clearTimeout(rt); rt = setTimeout(draw, 200); });
     window.addEventListener("load", draw); if (document.fonts && document.fonts.ready) document.fonts.ready.then(draw);
     if (window.ResizeObserver) new ResizeObserver(function () { clearTimeout(rt); rt = setTimeout(draw, 120); }).observe(host);
