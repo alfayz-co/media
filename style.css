@@ -624,3 +624,61 @@ a.item.appi{display:block;text-decoration:none}
 .orbit .ai-glow{position:absolute;inset:8%;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--ac) 70%,transparent),transparent 65%);opacity:0;z-index:1;animation:aig 7s .25s ease-out infinite;pointer-events:none}
 @keyframes aig{0%,20%{opacity:0;transform:scale(.6)}30%{opacity:1;transform:scale(1.1)}55%{opacity:.35;transform:scale(1)}85%,100%{opacity:0}}
 @media(prefers-reduced-motion:reduce){.ai-chip .ai-w,.ai-chip .dot{animation:none}.ai-chip .dot{display:none}}
+
+/* الشريحة أصغر (64) + خطوط بوردة أنضف */
+.ai-chip{margin:12px 10px 18px}
+.ai-chip .chip{width:64px;height:64px;border-radius:11px;box-sizing:border-box}
+.ai-chip .chip::before{inset:-10px;background:linear-gradient(var(--ac),var(--ac)) 21px 0/3px 10px no-repeat,linear-gradient(var(--ac),var(--ac)) 21px 100%/3px 10px no-repeat,linear-gradient(var(--ac),var(--ac)) 0 21px/10px 3px no-repeat,linear-gradient(var(--ac),var(--ac)) 100% 21px/10px 3px no-repeat,linear-gradient(var(--ac),var(--ac)) 34px 0/3px 10px no-repeat,linear-gradient(var(--ac),var(--ac)) 34px 100%/3px 10px no-repeat,linear-gradient(var(--ac),var(--ac)) 0 34px/10px 3px no-repeat,linear-gradient(var(--ac),var(--ac)) 100% 34px/10px 3px no-repeat,linear-gradient(var(--ac),var(--ac)) 47px 0/3px 10px no-repeat,linear-gradient(var(--ac),var(--ac)) 47px 100%/3px 10px no-repeat,linear-gradient(var(--ac),var(--ac)) 0 47px/10px 3px no-repeat,linear-gradient(var(--ac),var(--ac)) 100% 47px/10px 3px no-repeat,linear-gradient(var(--ac),var(--ac)) 60px 0/3px 10px no-repeat,linear-gradient(var(--ac),var(--ac)) 60px 100%/3px 10px no-repeat,linear-gradient(var(--ac),var(--ac)) 0 60px/10px 3px no-repeat,linear-gradient(var(--ac),var(--ac)) 100% 60px/10px 3px no-repeat}
+.ai-chip .ai-w{font-size:26px}
+.ai-chip .dot{width:6px;height:6px;animation:aidot2 3.2s linear infinite}
+@keyframes aidot2{0%{top:-13px;left:10px}25%{top:-13px;left:48px}25.1%{top:10px;left:71px}50%{top:48px;left:71px}50.1%{top:71px;left:48px}75%{top:71px;left:10px}75.1%{top:48px;left:-13px}100%{top:10px;left:-13px}}
+.ai-tr .tb{stroke-width:1.6;stroke-linecap:round;opacity:.8}
+.ai-tr .tl{stroke-width:2.2}
+.ai-tr .tp{fill:none;stroke:var(--ac);stroke-width:1.4;opacity:0;animation:tre 7s var(--d,0s) ease-out infinite}
+@keyframes trd{0%{stroke-dashoffset:var(--L);opacity:.9}22%{stroke-dashoffset:0;opacity:.9}70%{stroke-dashoffset:0;opacity:.55}88%,100%{stroke-dashoffset:0;opacity:0}}
+
+/* v6: خطوط ثابتة بنفس سُمك ولون رجول الشريحة، ودايرة دهبي ثابتة ورا اللوجو */
+.ai-tr .tb{fill:none;stroke:var(--ac);stroke-width:3;stroke-linejoin:miter;stroke-linecap:butt;stroke-dasharray:none;stroke-dashoffset:0;opacity:.9;animation:none}
+.ai-tr .tr-ring{fill:none;stroke:var(--ac);stroke-width:3;opacity:.9}
+.ai-chip .dot{display:none}
+.ai-chip .chip::before{opacity:.9}
+.ai-chip .chip::before{inset:-12px;background:linear-gradient(var(--ac),var(--ac)) 21px 0/3px 10px no-repeat,linear-gradient(var(--ac),var(--ac)) 21px 100%/3px 10px no-repeat,linear-gradient(var(--ac),var(--ac)) 0 21px/10px 3px no-repeat,linear-gradient(var(--ac),var(--ac)) 100% 21px/10px 3px no-repeat,linear-gradient(var(--ac),var(--ac)) 34px 0/3px 10px no-repeat,linear-gradient(var(--ac),var(--ac)) 34px 100%/3px 10px no-repeat,linear-gradient(var(--ac),var(--ac)) 0 34px/10px 3px no-repeat,linear-gradient(var(--ac),var(--ac)) 100% 34px/10px 3px no-repeat,linear-gradient(var(--ac),var(--ac)) 47px 0/3px 10px no-repeat,linear-gradient(var(--ac),var(--ac)) 47px 100%/3px 10px no-repeat,linear-gradient(var(--ac),var(--ac)) 0 47px/10px 3px no-repeat,linear-gradient(var(--ac),var(--ac)) 100% 47px/10px 3px no-repeat,linear-gradient(var(--ac),var(--ac)) 60px 0/3px 10px no-repeat,linear-gradient(var(--ac),var(--ac)) 60px 100%/3px 10px no-repeat,linear-gradient(var(--ac),var(--ac)) 0 60px/10px 3px no-repeat,linear-gradient(var(--ac),var(--ac)) 100% 60px/10px 3px no-repeat}
+
+/* v7: الخطوط بتترسم مرة واحدة (من غير توهج)، والدايرة واللوجو بينوّروا لما توصل */
+.ai-run .ai-tr .tb,.ai-run .ai-tr .tr-ring{stroke-dasharray:var(--L) var(--L);animation:trdraw 1.3s var(--d,0s) cubic-bezier(.5,0,.3,1) both}
+.ai-run .ai-tr .tr-ring{--L:2000;stroke-dasharray:2000;stroke-dashoffset:0;opacity:0;animation:ringon .5s 1.35s ease-out both}
+@keyframes trdraw{from{stroke-dashoffset:var(--L)}to{stroke-dashoffset:0}}
+@keyframes ringon{from{opacity:0}to{opacity:.9}}
+.orbit.ai-on::after{content:"";position:absolute;inset:6%;mix-blend-mode:screen;filter:blur(6px);border-radius:50%;z-index:1;pointer-events:none;background:radial-gradient(circle,color-mix(in srgb,var(--ac) 60%,transparent) 0%,color-mix(in srgb,var(--ac) 18%,transparent) 45%,transparent 70%);animation:halo 1.6s ease-out 1 both,halo2 7s 1.6s ease-in-out infinite}
+@keyframes charge{0%{filter:drop-shadow(0 18px 40px rgba(217,142,69,.28)) brightness(1)}35%{filter:drop-shadow(0 0 26px rgba(255,214,150,.95)) drop-shadow(0 0 60px rgba(217,142,69,.9)) brightness(1.35)}100%{filter:drop-shadow(0 0 14px rgba(240,194,122,.55)) drop-shadow(0 18px 40px rgba(217,142,69,.35)) brightness(1.05)}}
+@keyframes energy{0%,70%,100%{filter:drop-shadow(0 0 14px rgba(240,194,122,.55)) drop-shadow(0 18px 40px rgba(217,142,69,.35)) brightness(1.05)}82%{filter:drop-shadow(0 0 24px rgba(255,214,150,.9)) drop-shadow(0 0 50px rgba(217,142,69,.75)) brightness(1.25)}}
+@keyframes halo{0%{opacity:0;transform:scale(.7)}35%{opacity:1;transform:scale(1.12)}100%{opacity:.55;transform:scale(1)}}
+@keyframes halo2{0%,70%,100%{opacity:.55;transform:scale(1)}82%{opacity:1;transform:scale(1.08)}}
+.orbit.ai-on .wm{text-shadow:0 0 18px rgba(240,194,122,.85),0 0 34px rgba(217,142,69,.6)}
+.ai-run .ai-tr .tr-ring{animation:ringon .5s 1.35s ease-out both,ringpulse 7s 1.85s ease-in-out infinite}
+@keyframes ringpulse{0%,70%,100%{stroke:var(--ac)}82%{stroke:#ffe2b0}}
+
+/* v7b: طاقة أوضح */
+.orbit .mark{transition:filter .45s ease-out}
+.orbit.ai-on .mark{filter:brightness(1.08) drop-shadow(0 0 12px rgba(240,194,122,.6)) drop-shadow(0 18px 40px rgba(217,142,69,.35))}
+.orbit.ai-on.charged .mark{filter:brightness(1.4) drop-shadow(0 0 20px rgba(255,224,170,1)) drop-shadow(0 0 54px rgba(217,142,69,1))}
+.orbit.ai-on::after{inset:4%;filter:none;mix-blend-mode:normal;background:radial-gradient(circle,color-mix(in srgb,var(--ac) 55%,transparent) 0%,color-mix(in srgb,var(--ac) 25%,transparent) 42%,transparent 66%);animation:none;opacity:.55;transition:opacity .45s,transform .45s}
+.orbit.ai-on.charged::after{opacity:1;transform:scale(1.1)}
+.orbit.ai-on::before{content:"";position:absolute;inset:11%;border-radius:50%;border:3px solid #ffe2b0;opacity:0;z-index:1;pointer-events:none}
+.orbit.charged::before{animation:shock 1s ease-out 1}
+@keyframes shock{0%{opacity:.95;transform:scale(1)}100%{opacity:0;transform:scale(1.35)}}
+
+/* v8: الشريحة تنوّر ← النور يمشي في الخطوط ← اللوجو ينوّر */
+.ai-tr .tl{fill:none;stroke:#fff3d6;stroke-width:3;stroke-linecap:round;stroke-dasharray:34 var(--L);stroke-dashoffset:34;opacity:0;filter:drop-shadow(0 0 3px rgba(255,214,150,.9))}
+.ai-cyc .ai-tr .tl{animation:trrun 7s var(--d,0s) linear infinite}
+@keyframes trrun{0%,12%{stroke-dashoffset:34;opacity:0}13%{opacity:1}29%{stroke-dashoffset:calc(-1*var(--L));opacity:1}30%,100%{stroke-dashoffset:calc(-1*var(--L));opacity:0}}
+.ai-chip .chip{transition:none}
+.ai-chip.ai-cyc .chip{animation:chipon 7s ease-in-out infinite}
+.ai-chip.ai-cyc .chip::before{animation:pinson 7s ease-in-out infinite}
+.ai-chip.ai-cyc .ai-w{animation:aitx 2.5s linear infinite,aiwon 7s ease-in-out infinite}
+@keyframes chipon{0%,100%{box-shadow:0 0 24px color-mix(in srgb,var(--ac) 55%,transparent),inset 0 0 14px color-mix(in srgb,var(--ac) 35%,transparent);border-color:var(--ac)}6%,14%{box-shadow:0 0 34px rgba(255,214,150,.95),0 0 70px rgba(217,142,69,.8),inset 0 0 22px rgba(255,214,150,.7);border-color:#ffe2b0}26%{box-shadow:0 0 24px color-mix(in srgb,var(--ac) 55%,transparent),inset 0 0 14px color-mix(in srgb,var(--ac) 35%,transparent);border-color:var(--ac)}}
+@keyframes pinson{0%,100%,26%{filter:none}6%,14%{filter:brightness(1.7) drop-shadow(0 0 4px rgba(255,214,150,.9))}}
+@keyframes aiwon{0%,100%,26%{filter:none}6%,14%{filter:brightness(1.5) drop-shadow(0 0 8px rgba(255,230,180,.95))}}
+
+.ai-tr .tl{stroke-dasharray:34px var(--L);stroke-dashoffset:34px}
+@keyframes trrun{0%,12%{stroke-dashoffset:34px;opacity:0}13%{stroke-dashoffset:30px;opacity:1}29%{stroke-dashoffset:calc(-1 * var(--L));opacity:1}30%,100%{stroke-dashoffset:calc(-1 * var(--L));opacity:0}}

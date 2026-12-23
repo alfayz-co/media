@@ -123,7 +123,7 @@
   var T = { home: C.name + " | " + (C.tagline || "تصوير وإنتاج إعلامي"), works: C.texts.worksTitle + " | " + C.name, offers: C.texts.offersTitle + " | " + C.name };
   document.title = T[PAGE] || document.title;
   $("#yr").textContent = new Date().getFullYear();
-  $("#waFloat").href = wa; $("#waFloat").appendChild(icon("whatsapp"));
+  var wf = $("#waFloat"); if (wf) wf.remove(); // زرار الواتساب العائم اتشال بطلب كريم
   $("#callFloat").href = "tel:+" + digits; $("#callFloat").appendChild(icon("phone"));
   if ($("#ctaWa")) { $("#ctaWa").href = wa; $("#ctaTel").href = "tel:+" + digits; }
   document.querySelectorAll("[data-ico]").forEach(function (n) { n.insertBefore(icon(n.dataset.ico), n.firstChild); });
@@ -528,48 +528,76 @@
 
     loadWorks().then(function (ws) { initStrip(mixApps(ws, APP_ITEMS)); });
     initHeroVideo();
-    if (!reduced) setTimeout(aiTraces, 60);
+    setTimeout(aiTraces, 60);
     initForm();
   }
 
-  // خطوط شريحة AI: بتطلع من الشريحة وتتجمع ورا اللوجو أول ما الزائر يدخل، وبعدين كل 7 ثواني
+  // خطوط شريحة AI زي البوردة: كل خط طالع من رجل من رجول الشريحة (الجنب اللي ناحية اللوجو)،
+  // ماشي مستقيم وبعدين بزاوية 45° وكل الخطوط متوازية بمسافة ثابتة، وآخره واصل بالظبط على حافة دايرة اللوجو بنقطة لحام.
+  // ثابتة من غير توهج ولا نور ماشي
+  var PINF = [0.2, 0.4, 0.6, 0.8];
   function aiTraces() {
     var chip = $(".ai-chip .chip"), orbit = $(".hero .orbit"), host = $(".hero-main");
     if (!chip || !orbit || !host) return;
     var NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"); svg.setAttribute("class", "ai-tr"); svg.setAttribute("aria-hidden", "true"); svg.setAttribute("focusable", "false");
     host.insertBefore(svg, host.firstChild);
-    var glow = el("i", "ai-glow"); orbit.insertBefore(glow, orbit.firstChild);
+    function E(n, a) { var x = document.createElementNS(NS, n); for (var k in a) x.setAttribute(k, a[k]); return x; }
     function draw() {
       while (svg.firstChild) svg.removeChild(svg.firstChild);
       if (orbit.hidden || !orbit.offsetWidth) { svg.style.display = "none"; return; }
       svg.style.display = "";
-      var hb = host.getBoundingClientRect(), cb = chip.getBoundingClientRect(), ob = orbit.getBoundingClientRect();
+      var hb = host.getBoundingClientRect(), cb = chip.getBoundingClientRect(), ob = orbit.getBoundingClientRect(), rg = orbit.querySelector(".ring.r2");
       svg.setAttribute("width", hb.width); svg.setAttribute("height", hb.height); svg.setAttribute("viewBox", "0 0 " + hb.width + " " + hb.height);
-      var cx = ob.left + ob.width / 2 - hb.left, cy = ob.top + ob.height / 2 - hb.top, R = ob.width * 0.13;
-      var sx0 = cb.left - hb.left, sy0 = cb.top - hb.top, W = cb.width, H = cb.height;
-      var horiz = Math.abs(cx - (sx0 + W / 2)) > Math.abs(cy - (sy0 + H / 2)), N = 8;
-      var defs = document.createElementNS(NS, "defs"), flt = document.createElementNS(NS, "filter");
-      flt.setAttribute("id", "aiGl"); flt.setAttribute("x", "-50%"); flt.setAttribute("y", "-50%"); flt.setAttribute("width", "200%"); flt.setAttribute("height", "200%");
-      var bl = document.createElementNS(NS, "feGaussianBlur"); bl.setAttribute("stdDeviation", "2.4"); flt.appendChild(bl);
-      var mg = document.createElementNS(NS, "feMerge"); ["", "SourceGraphic"].forEach(function (x) { var n = document.createElementNS(NS, "feMergeNode"); if (x) n.setAttribute("in", x); mg.appendChild(n); }); flt.appendChild(mg);
-      defs.appendChild(flt); svg.appendChild(defs);
-      for (var i = 0; i < N; i++) {
-        var f = (i + 0.5) / N, S, ang, d, k = 26 + ((i * 13) % 4) * 12, rr = R * (0.75 + 0.25 * ((i * 7) % 3) / 2);
-        if (horiz) { var left = cx < sx0; S = [left ? sx0 - 10 : sx0 + W + 10, sy0 + H * (0.15 + 0.7 * f)]; ang = (left ? 0 : Math.PI) + (f - 0.5) * 2.2; }
-        else { var up = cy < sy0; S = [sx0 + W * (0.15 + 0.7 * f), up ? sy0 - 10 : sy0 + H + 10]; ang = (up ? Math.PI / 2 : -Math.PI / 2) + (f - 0.5) * 2.2; }
-        var E = [cx + Math.cos(ang) * rr, cy + Math.sin(ang) * rr];
-        if (horiz) { var dr = E[0] < S[0] ? -1 : 1, x1 = S[0] + dr * k, x2 = x1 + dr * Math.abs(E[1] - S[1]); if ((E[0] - x2) * dr < 0) x2 = E[0]; d = "M" + S + " H" + x1 + " L" + x2 + "," + E[1] + " H" + E[0]; }
-        else { var dv = E[1] < S[1] ? -1 : 1, y1 = S[1] + dv * k, y2 = y1 + dv * Math.abs(E[0] - S[0]); if ((E[1] - y2) * dv < 0) y2 = E[1]; d = "M" + S + " V" + y1 + " L" + E[0] + "," + y2 + " V" + E[1]; }
-        var g = document.createElementNS(NS, "g"); g.style.setProperty("--d", (i * 0.09).toFixed(2) + "s");
-        var base = document.createElementNS(NS, "path"); base.setAttribute("d", d); base.setAttribute("class", "tb"); g.appendChild(base);
-        var lit = document.createElementNS(NS, "path"); lit.setAttribute("d", d); lit.setAttribute("class", "tl"); lit.setAttribute("filter", "url(#aiGl)"); g.appendChild(lit);
-        var dot = document.createElementNS(NS, "circle"); dot.setAttribute("cx", E[0]); dot.setAttribute("cy", E[1]); dot.setAttribute("r", 3.2); dot.setAttribute("class", "te"); g.appendChild(dot);
-        svg.appendChild(g);
-        var Ln = base.getTotalLength().toFixed(1); base.style.setProperty("--L", Ln); lit.style.setProperty("--L", Ln);
-      }
+      var C = [ob.left + ob.width / 2 - hb.left, ob.top + ob.height / 2 - hb.top], R = rg && rg.offsetWidth ? rg.offsetWidth / 2 * (ob.width / (orbit.offsetWidth || ob.width)) : ob.width * 0.39; // الحلقة بتلف، فمقاسها من offsetWidth مش من الـ rect
+      var L = cb.left - hb.left, T = cb.top - hb.top, S = cb.width, PIN = 10;
+      // الجنب اللي اللوجو قدامه أكتر: u اتجاه خروج الرجول، v الاتجاه الجانبي
+      var sides = [
+        { u: [0, -1], v: [1, 0], o: [L, T - PIN], ax: 0 }, { u: [0, 1], v: [1, 0], o: [L, T + S + PIN], ax: 0 },
+        { u: [-1, 0], v: [0, 1], o: [L - PIN, T], ax: 1 }, { u: [1, 0], v: [0, 1], o: [L + S + PIN, T], ax: 1 }
+      ];
+      var TAN = Math.tan(Math.PI / 8), stub = 12, gap = 26, pins = PINF.map(function (f) { return (f - 0.5) * S; });
+      // لكل جنب: مسار بلفّتين 45° (لقدام ← مايل ← جانبي) ويدخل الدايرة عمودي على حافتها، والخط اللي في النص في مركزها بالظبط.
+      // بنتجنب إن الخطوط تدخل من تحت اللوجو (مكان كلمة ALFAYZ)
+      var best = null;
+      sides.forEach(function (sd) {
+        var pc = [sd.o[0] + sd.v[0] * S / 2, sd.o[1] + sd.v[1] * S / 2], dx = C[0] - pc[0], dy = C[1] - pc[1];
+        var fw = dx * sd.u[0] + dy * sd.u[1], lat = dx * sd.v[0] + dy * sd.v[1], sg = lat >= 0 ? 1 : -1, room = Math.abs(lat) - R - gap;
+        var T0 = Math.max(fw - room, stub + S * TAN), three = room > 0 && fw - T0 >= 4 + 0.3 * S * (1 - TAN);
+        var entry = three ? [sg * sd.v[0], sg * sd.v[1]] : [(sd.u[0] + sg * sd.v[0]) * Math.SQRT1_2, (sd.u[1] + sg * sd.v[1]) * Math.SQRT1_2];
+        var sc = (three ? 10000 : 0) + fw - Math.abs(lat) - (entry[1] < -0.3 ? 20000 : 0) - (fw < stub + S ? 40000 : 0);
+        if (!best || sc > best.sc) best = { sd: sd, sc: sc, fw: fw, lat: lat, pc: pc, sg: sg, three: three, T0: three ? T0 : fw - sg * lat };
+      });
+      var sd = best.sd, sg = best.sg, aC = best.fw, bC = best.lat, T0 = Math.max(best.T0, stub + S * TAN);
+      function P(a, b) { return [best.pc[0] + sd.u[0] * a + sd.v[0] * b, best.pc[1] + sd.u[1] * a + sd.v[1] * b]; }
+      function f1(p) { return p[0].toFixed(1) + "," + p[1].toFixed(1); }
+      var routes = pins.map(function (b) {
+        var t = T0 - sg * b * TAN, St = P(-PIN, b), Q = P(t, b), pts, End;
+        if (best.three) {
+          var A = aC - sg * b, B2 = b + sg * (A - t), dA = A - aC, half = Math.sqrt(Math.max(0, R * R - dA * dA));
+          End = P(A, bC - sg * half); pts = [St, Q, P(A, B2), End];
+        } else {
+          var d = [(sd.u[0] + sg * sd.v[0]) * Math.SQRT1_2, (sd.u[1] + sg * sd.v[1]) * Math.SQRT1_2], fx = Q[0] - C[0], fy = Q[1] - C[1];
+          var Bq = fx * d[0] + fy * d[1], disc = Bq * Bq - (fx * fx + fy * fy - R * R), ss = disc > 0 ? -Bq - Math.sqrt(disc) : Math.max(0, -Bq);
+          End = [Q[0] + d[0] * ss, Q[1] + d[1] * ss]; pts = [St, Q, End];
+        }
+        return { d: "M" + pts.map(f1).join(" L"), end: End };
+      });
+      // دايرة دهبي ثابتة ورا اللوجو، والخطوط لازقة فيها
+      svg.appendChild(E("circle", { cx: C[0].toFixed(1), cy: C[1].toFixed(1), r: R.toFixed(1), "class": "tr-ring" }));
+      routes.forEach(function (rt0, i) {
+        svg.appendChild(E("path", { d: rt0.d, "class": "tb" }));
+        // نبضة النور اللي بتمشي على الخط من الشريحة للوجو
+        var lp = E("path", { d: rt0.d, "class": "tl" }); svg.appendChild(lp); lp.style.setProperty("--L", lp.getTotalLength().toFixed(1) + "px"); lp.style.setProperty("--d", (i * 0.05).toFixed(2) + "s");
+      });
     }
+    // الخطوط بتترسم مرة واحدة من الشريحة لحد اللوجو، وأول ما توصل اللوجو ينوّر كأنه أخد طاقة، وبعدين نبضة طاقة خفيفة كل 7 ثواني
+    // الدورة كل 7 ثواني: الشريحة تنوّر (0 - 0.9 ث)، النور يمشي في الخطوط (0.9 - 2.1 ث)، يوصل اللوجو فينوّر كأنه أخد طاقة
+    function charge() { orbit.classList.add("charged"); setTimeout(function () { orbit.classList.remove("charged"); }, 1100); }
+    orbit.classList.add("ai-on");
+    if (!reduced) { $(".ai-chip").classList.add("ai-cyc"); host.classList.add("ai-cyc"); setTimeout(function () { charge(); setInterval(charge, 7000); }, 2100); }
     draw(); var rt; window.addEventListener("resize", function () { clearTimeout(rt); rt = setTimeout(draw, 200); });
     window.addEventListener("load", draw); if (document.fonts && document.fonts.ready) document.fonts.ready.then(draw);
+    if (window.ResizeObserver) new ResizeObserver(function () { clearTimeout(rt); rt = setTimeout(draw, 120); }).observe(host);
   }
   // ---------- فيديو الواجهة (رابط من أي منصة أو ملف مرفوع) ----------
   function initHeroVideo() {
