@@ -69,6 +69,8 @@
       var add = APP_SVCS.filter(function (s) { return !have[appKind(s.title)]; });
       if (add.length) M.services = M.services.concat(add);
     }
+    // خانة «بروفايل لمشروعك» تتضاف مرة واحدة لو الخدمات محفوظة قبل التحديث
+    if (!raw.profSvc && !M.services.some(function (s) { return s && /بروفايل|بروفيل/.test(s.title || ""); })) M.services = M.services.concat([PROF_SVC]);
     if (!raw.itemsInit) M.services = M.services.map(function (s) {
       if (!s || !/التسويق/.test(s.title || "") || (Array.isArray(s.items) && s.items.length)) return s;
       var c = {}; Object.keys(s).forEach(function (k) { c[k] = s[k]; });
@@ -76,6 +78,7 @@
     });
     return M;
   }
+  var PROF_SVC = { icon: "📘", title: "بروفايل لمشروعك", text: "نصمم بروفايل احترافي لشركتك أو مشروعك يعرض خدماتك وأعمالك بشكل يليق بيك. تصفح نماذج من البروفايلات اللي صممناها.", titleEn: "Company Profiles", textEn: "We design a professional profile for your company or project that presents your services and work. Flip through profiles we designed." };
   function normName(n) {
     return String(n || "").trim().replace(/\s+/g, " ").replace(/ـ/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").toLowerCase();
   }

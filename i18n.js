@@ -100,13 +100,13 @@
     [/^واتساب واتصال: (.+)$/, function (m) { return "WhatsApp & calls: " + m[1].replace(" – البريد: ", " – Email: "); }],
     [/^تقدر تكلمنا على (.+?)(?: أو على (.+?))?\.$/, function (m) { return "You can reach us at " + m[1] + (m[2] ? " or " + m[2] : "") + "."; }],
     [/^أهلاً (.+) 👋 وصل طلبك للدعم الفني، وبيردون عليك هنا في أقرب وقت\. تقدر تكتب أي تفاصيل زيادة\.$/, function (m) { return "Hi " + m[1] + " 👋 Your request reached our support team, and they'll reply here soon. Feel free to add any details."; }],
+    [/^(\d+) عمل$/, function (m) { return m[1] + (m[1] === "1" ? " work" : " works"); }],
     [/^(\S+) ([^:]{2,60}): (.+)$/, function (m) { var a = tr(m[2]), b = tr(m[3]); return a !== m[2] || b !== m[3] ? m[1] + " " + a + ": " + b : m[0]; }],
     [/^(\S+) (.{2,60})$/, function (m) { var a = tr(m[2]); return a !== m[2] && !/[\u0600-\u06FF]/.test(m[1]) ? m[1] + " " + a : m[0]; }],
     [/^فتح في (.+) ↗$/, function (m) { return "Open in " + tr(m[1]) + " ↗"; }],
     [/^🎬 شاهد أعمال (.+)$/, function (m) { return "🎬 See " + tr(m[1]) + " work"; }],
     [/^فتح موقع (.+)$/, function (m) { return "Open " + m[1] + " website"; }],
     [/^تحميل تطبيق (.+)$/, function (m) { return "Download the " + m[1] + " app"; }],
-    [/^(\d+) عمل$/, function (m) { return m[1] + (m[1] === "1" ? " work" : " works"); }],
     [/^© ?(\d{4}) الفايز\. جميع الحقوق محفوظة\.$/, function (m) { return "© " + m[1] + " ALFAYZ. All rights reserved."; }]
   ];
   function tr(s) {

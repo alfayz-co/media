@@ -751,15 +751,17 @@
   }
 
   // ======================= صفحة الأعمال =======================
+  function isProfSvc(t) { return !!(window.ALF_PKGS && window.ALF_PKGS.isProf(t)); }
   function initWorks() {
     var all = [], cur = "الكل";
+    var PROFS = window.ALF_PKGS ? window.ALF_PKGS.profiles(C).map(function (p) { var o = {}; Object.keys(p).forEach(function (k) { o[k] = p[k]; }); o._prof = 1; return o; }) : [];
     var q = new URLSearchParams(location.search).get("cat");
     if (q && C.services.some(function (s) { return s.title === q; })) cur = q;
     var tabs = $("#svcTabs");
     function drawTabs() {
       tabs.textContent = "";
       [{ title: "الكل", icon: "✨" }].concat(C.services.filter(function (x) { return !ALF.appKind(x.title) || appsOfService(x.title).length; })).forEach(function (s) {
-        var n = s.title === "الكل" ? all.length + APP_ITEMS.length : ALF.appKind(s.title) ? appsOfService(s.title).length : all.filter(function (w) { return w.cat === s.title; }).length;
+        var n = s.title === "الكل" ? all.length + APP_ITEMS.length + PROFS.length : ALF.appKind(s.title) ? appsOfService(s.title).length : isProfSvc(s.title) ? PROFS.length : all.filter(function (w) { return w.cat === s.title; }).length;
         var b = el("button", "tab" + (cur === s.title ? " on" : "")); b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", cur === s.title);
         b.appendChild(el("span", "ic", s.icon)); b.appendChild(el("span", "", s.title)); b.appendChild(el("small", "", String(n)));
         b.addEventListener("click", function () {
@@ -775,7 +777,12 @@
     }
     var plat = "", WP = ALF.isObj(C.workPlat) ? C.workPlat : {};
     function drawGrid() {
-      var list = cur === "الكل" ? all.concat(APP_ITEMS) : ALF.appKind(cur) ? appsOfService(cur) : all.filter(function (w) { return w.cat === cur; });
+      var list = cur === "الكل" ? all.concat(APP_ITEMS, PROFS) : ALF.appKind(cur) ? appsOfService(cur) : isProfSvc(cur) ? PROFS : all.filter(function (w) { return w.cat === cur; });
+      // باقات التسويق الشهرية فوق كروت المنصات في خدمة التسويق والإسبونسر
+      var ph = $("#pkHost");
+      if (!ph) { ph = el("section", "pk-wrap"); ph.id = "pkHost"; $("#wGrid").parentNode.insertBefore(ph, $("#wGrid")); }
+      if (window.ALF_PKGS && window.ALF_PKGS.isMkt(cur)) { if (ph.dataset.on !== "1") { window.ALF_PKGS.renderPkgs(ph, C); ph.dataset.on = "1"; } }
+      else { ph.hidden = true; ph.dataset.on = ""; ph.textContent = ""; }
       // خدمة ليها بنود (منصات): كروت المنصات فوق بعدد أعمال كل منصة، والضغط على منصة يعرض أعمالها بس
       var sv = C.services.filter(function (x) { return x.title === cur; })[0], pb = $("#platBar");
       var its = sv && Array.isArray(sv.items) ? sv.items.filter(function (x) { return x && typeof x.t === "string" && x.t; }) : [];
@@ -796,7 +803,7 @@
       }
       var g = $("#wGrid"); g.textContent = "";
       $("#empty").hidden = list.length > 0;
-      list.forEach(function (w, i) { g.appendChild(card(w, i, { box: true })); });
+      list.forEach(function (w, i) { g.appendChild(w._prof ? window.ALF_PKGS.profCard(w, safePath) : card(w, i, { box: true })); });
     }
     drawTabs();
     loadWorks().then(function (rows) { all = rows; drawTabs(); drawGrid(); });

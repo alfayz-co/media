@@ -583,6 +583,180 @@
       .catch(function (e) { msg(e.message || "فشل الترتيب.", true); }).then(function () { busy = false; });
   }
 
+  // ======================= باقات التسويق =======================
+  function pkgsData() {
+    var d = A.isObj(RAW.pkgs) ? A.merge(C0.pkgs || {}, RAW.pkgs) : JSON.parse(JSON.stringify(C0.pkgs || {}));
+    if (!Array.isArray(d.list)) d.list = []; if (!Array.isArray(d.disc)) d.disc = [];
+    return d;
+  }
+  function numIn(v, min, max) { var i = el("input"); i.type = "number"; i.min = min; i.max = max; i.step = 1; i.inputMode = "numeric"; i.dir = "ltr"; i.value = v == null ? "" : v; return i; }
+  function txtIn(v, m, ltr) { var i = el("input"); i.maxLength = m || 60; i.value = v || ""; if (ltr) { i.dir = "ltr"; i.placeholder = "English (optional)"; } return i; }
+  function linesIn(arr, ltr) { var t = el("textarea"); t.rows = 4; t.maxLength = 1600; t.value = (Array.isArray(arr) ? arr : []).join("\n"); if (ltr) { t.dir = "ltr"; t.placeholder = "One item per line (optional)"; } return t; }
+  var PK = null;
+  function drawPkgs(over) {
+    var box = $("#pkEdit"); if (!box) return; box.textContent = "";
+    var d = over || pkgsData(), F = { pk: [] };
+    var g = el("div", "fields");
+    g.appendChild(el("h3", "", "العنوان"));
+    F.title = txtIn(d.title, 80); F.titleEn = txtIn(d.titleEn, 100, 1); F.sub = txtIn(d.sub, 200); F.subEn = txtIn(d.subEn, 300, 1);
+    g.appendChild(field("عنوان القسم", F.title)); g.appendChild(field("العنوان بالإنجليزي", F.titleEn));
+    g.appendChild(field("السطر تحت العنوان", F.sub)); g.appendChild(field("السطر بالإنجليزي", F.subEn));
+    g.appendChild(el("h3", "", "أسعار الزيادة (بالريال)"));
+    var tw = el("div", "two three");
+    F.vid = numIn(d.vid, 0, 100000); F.vidP = numIn(d.vidP, 0, 100000); F.post = numIn(d.post, 0, 100000);
+    tw.appendChild(field("فيديو زيادة بدون تصوير أشخاص", F.vid)); tw.appendChild(field("فيديو بتصوير أشخاص", F.vidP)); tw.appendChild(field("بوست زيادة", F.post));
+    g.appendChild(tw);
+    g.appendChild(el("h3", "", "خصم المدة"));
+    g.appendChild(el("p", "hint", "مثال: من 2 شهور خصم 10%. خلي النسبة 0 عشان تلغي الخصم ده."));
+    F.disc = [];
+    var dl = d.disc.slice(0, 3); while (dl.length < 3) dl.push({ m: [2, 3, 6][dl.length], p: 0 });
+    dl.forEach(function (x) { var r = el("div", "two"), m = numIn(x.m, 2, 60), p = numIn(x.p, 0, 90); r.appendChild(field("من عدد شهور", m)); r.appendChild(field("نسبة الخصم %", p)); g.appendChild(r); F.disc.push([m, p]); });
+    box.appendChild(g);
+    d.list.forEach(function (p, i) {
+      var c = el("div", "pk-ed");
+      var hd = el("div", "pk-edh"); hd.appendChild(el("b", "", "الباقة " + (i + 1) + ": " + (p.name || "")));
+      var ac = el("div", "acts");
+      ac.appendChild(btn("↑", "mini", function () { collectPkgs(); if (i > 0) { var t = PK.list[i]; PK.list[i] = PK.list[i - 1]; PK.list[i - 1] = t; RAWPK(); } }));
+      ac.appendChild(btn("↓", "mini", function () { collectPkgs(); if (i < PK.list.length - 1) { var t = PK.list[i]; PK.list[i] = PK.list[i + 1]; PK.list[i + 1] = t; RAWPK(); } }));
+      var del = el("button", "del", "حذف"); del.type = "button"; confirmBtn(del, function () { collectPkgs(); PK.list.splice(i, 1); RAWPK(); busy = false; }); ac.appendChild(del);
+      hd.appendChild(ac); c.appendChild(hd);
+      var f = { id: p.id || newId() };
+      f.name = txtIn(p.name, 40); f.nameEn = txtIn(p.nameEn, 40, 1); f.price = numIn(p.price, 0, 10000000);
+      f.plats = numIn(p.plats >= 99 ? "" : p.plats, 0, 98); f.plats.placeholder = "فاضي = جميع المنصات";
+      f.posts = numIn(p.posts, 0, 999); f.stories = numIn(p.stories, 0, 999); f.videos = numIn(p.videos, 0, 999);
+      f.badge = txtIn(p.badge, 30); f.badgeEn = txtIn(p.badgeEn, 30, 1); f.items = linesIn(p.items); f.itemsEn = linesIn(p.itemsEn, 1);
+      var r1 = el("div", "two"); r1.appendChild(field("اسم الباقة", f.name)); r1.appendChild(field("الاسم بالإنجليزي", f.nameEn)); c.appendChild(r1);
+      var r2 = el("div", "two"); r2.appendChild(field("السعر الشهري (ريال)", f.price)); r2.appendChild(field("عدد المنصات", f.plats)); c.appendChild(r2);
+      var r3 = el("div", "two three"); r3.appendChild(field("بوستات", f.posts)); r3.appendChild(field("ستوري", f.stories)); r3.appendChild(field("فيديوهات", f.videos)); c.appendChild(r3);
+      var r4 = el("div", "two"); r4.appendChild(field("شارة (مثل الأكثر طلبًا، اختياري)", f.badge)); r4.appendChild(field("الشارة بالإنجليزي", f.badgeEn)); c.appendChild(r4);
+      c.appendChild(field("باقي المميزات (كل ميزة في سطر)", f.items)); c.appendChild(field("المميزات بالإنجليزي (نفس الترتيب)", f.itemsEn));
+      F.pk.push(f); box.appendChild(c);
+    });
+    if (d.list.length < 8) box.appendChild(btn("+ إضافة باقة", "btn ghost small", function () { collectPkgs(); PK.list.push({ id: newId(), name: "باقة جديدة", price: 0, plats: 99, posts: 0, stories: 0, videos: 0, items: [], itemsEn: [] }); RAWPK(); }));
+    PK = { F: F, list: d.list.slice() };
+  }
+  function n0(i, def) { var v = parseInt(i.value, 10); return isFinite(v) ? v : def; }
+  function lines(t) { return t.value.split("\n").map(function (x) { return x.trim(); }).filter(Boolean).slice(0, 14); }
+  function collectPkgs() {
+    var F = PK.F, out = {
+      title: F.title.value.trim(), titleEn: F.titleEn.value.trim(), sub: F.sub.value.trim(), subEn: F.subEn.value.trim(),
+      vid: Math.max(0, n0(F.vid, 100)), vidP: Math.max(0, n0(F.vidP, 350)), post: Math.max(0, n0(F.post, 50)),
+      disc: F.disc.map(function (x) { return { m: Math.max(2, n0(x[0], 2)), p: Math.min(90, Math.max(0, n0(x[1], 0))) }; }),
+      list: F.pk.map(function (f) {
+        var pl = n0(f.plats, 99);
+        return { id: f.id, name: f.name.value.trim(), nameEn: f.nameEn.value.trim(), price: Math.max(0, n0(f.price, 0)), plats: pl <= 0 ? 99 : pl,
+          posts: Math.max(0, n0(f.posts, 0)), stories: Math.max(0, n0(f.stories, 0)), videos: Math.max(0, n0(f.videos, 0)),
+          badge: f.badge.value.trim(), badgeEn: f.badgeEn.value.trim(), items: lines(f.items), itemsEn: lines(f.itemsEn) };
+      })
+    };
+    PK.list = out.list; PK.out = out; return out;
+  }
+  // يرسم الخانات تاني بعد الترتيب أو الإضافة أو الحذف (من غير حفظ)
+  function RAWPK() { var o = PK.out; o.list = PK.list; drawPkgs(o); msg("اضغط «حفظ الباقات» عشان التغيير يظهر في الموقع."); }
+  function savePkgs() {
+    if (busy) return;
+    var o = collectPkgs();
+    if (o.list.some(function (p) { return p.name.length < 2; })) return msg("اكتب اسم كل باقة.", true);
+    if (!o.list.length) return msg("لازم باقة واحدة على الأقل.", true);
+    var b = $("#pkSave"); lock(b, true); msg("جارٍ الحفظ...");
+    siteUpdate(function (d) { d.pkgs = o; }).then(function () { drawPkgs(); msg("تم حفظ الباقات. حدّث صفحة الموقع لتشاهد التغيير."); })
+      .catch(function (e) { msg(e.message || "فشل الحفظ.", true); }).then(function () { lock(b, false); });
+  }
+
+  // ======================= البروفايلات =======================
+  var pdfjs = null;
+  function pdfLib() {
+    if (!pdfjs) { pdfjs = import("./vendor/pdfjs/pdf.min.mjs").then(function (m) { m.GlobalWorkerOptions.workerSrc = "vendor/pdfjs/pdf.worker.min.mjs"; return m; }); pdfjs.catch(function () { pdfjs = null; }); }
+    return pdfjs;
+  }
+  // غلاف من أول صفحة في الـ PDF
+  function coverFromPdf(file) {
+    return Promise.all([pdfLib(), file.arrayBuffer()]).then(function (r) {
+      return r[0].getDocument({ data: new Uint8Array(r[1]), isEvalSupported: false, cMapUrl: "vendor/pdfjs/cmaps/", cMapPacked: true, standardFontDataUrl: "vendor/pdfjs/standard_fonts/" }).promise;
+    }).then(function (doc) { return doc.getPage(1); }).then(function (pg) {
+      var v1 = pg.getViewport({ scale: 1 }), sc = 1000 / Math.max(v1.width, v1.height), vp = pg.getViewport({ scale: sc });
+      var c = document.createElement("canvas"); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+      var x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
+      return pg.render({ canvasContext: x, viewport: vp }).promise.then(function () { return new Promise(function (res, rej) { c.toBlob(function (b) { b ? res(b) : rej(new Error("تعذر عمل الغلاف.")); }, "image/jpeg", 0.85); }); });
+    });
+  }
+  function profList() { return Array.isArray(RAW.profiles) ? RAW.profiles : []; }
+  function drawProfiles() {
+    var box = $("#fList"); if (!box) return; box.textContent = "";
+    var list = profList();
+    if (!list.length) { box.appendChild(el("p", "hint", "لا توجد بروفايلات بعد.")); return; }
+    list.forEach(function (p, i) {
+      var r = el("div", "row"), who = el("div", "who"), d = el("div");
+      who.appendChild(logoBox(p.cover, p.name));
+      d.appendChild(el("b", "", p.name)); var a = el("a", "pv", "فتح الـ PDF ↗"); a.href = p.pdf; a.target = "_blank"; a.rel = "noopener"; d.appendChild(a); who.appendChild(d);
+      var acts = el("div", "acts");
+      acts.appendChild(btn("↑", "mini", function () { if (!busy && i > 0) moveProf(p.id, -1); }));
+      acts.appendChild(btn("↓", "mini", function () { if (!busy && i < list.length - 1) moveProf(p.id, 1); }));
+      acts.appendChild(btn("تعديل", "edit", function () { if (!busy) editProf(p, r); }));
+      var b = el("button", "del", "حذف"); b.type = "button"; confirmBtn(b, function () { removeProf(p, b); }); acts.appendChild(b);
+      r.appendChild(who); r.appendChild(acts); box.appendChild(r);
+    });
+  }
+  function cleanPName(v) { return String(v || "").split("\n").map(function (x) { return x.trim(); }).filter(Boolean).slice(0, 3).join("\n"); }
+  function upPdf(file) {
+    if (!/pdf$/i.test(file.type || "") && !/\.pdf$/i.test(file.name || "")) return Promise.reject(new Error("الملف لازم يكون PDF."));
+    if (file.size > 50 * 1024 * 1024) return Promise.reject(new Error("الملف أكبر من 50 ميجا. صغّره وارفعه تاني."));
+    return upload("profiles/" + safeName(file.name, "pdf"), file, "application/pdf");
+  }
+  function upCover(img, pdfFile) {
+    if (img) return uploadImage(img, "profiles", 1200);
+    if (!pdfFile) return Promise.resolve("");
+    return coverFromPdf(pdfFile).then(function (b) { return upload("profiles/" + safeName("cover-" + pdfFile.name, "jpg"), b, "image/jpeg"); }).catch(function () { return ""; });
+  }
+  function addProf() {
+    if (busy) return;
+    var name = cleanPName($("#fName").value), pf = $("#fPdf").files[0], cf = $("#fCover").files[0], made = [];
+    if (name.length < 2) return msg("اكتب اسم الشركة.", true);
+    if (!pf) return msg("اختار ملف البروفايل PDF.", true);
+    var b = $("#fAdd"), row = { id: newId(), name: name, cover: "", pdf: "" }; lock(b, true); msg("جارٍ رفع البروفايل...");
+    upPdf(pf).then(function (u) { row.pdf = u; made.push(u); msg("جارٍ تجهيز الغلاف..."); return upCover(cf, pf); })
+      .then(function (c) { row.cover = c; if (c) made.push(c); return siteUpdate(function (d) { d.profiles = (Array.isArray(d.profiles) ? d.profiles : []).concat([row]); var en = $("#fNameEn").value.trim(); if (en) enPut(d, [[name, en]]); }); })
+      .then(function () { drawProfiles(); ["#fName", "#fNameEn", "#fPdf", "#fCover"].forEach(function (s) { $(s).value = ""; }); msg("تمت الإضافة ويظهر في الموقع."); })
+      .catch(function (e) { made.forEach(removeObj); msg(e.message || "فشل الرفع.", true); }).then(function () { lock(b, false); });
+  }
+  function editProf(p, row) {
+    row.textContent = ""; row.className = "row editing";
+    var ef = el("div", "ef"), t = el("textarea"), tEn = enIn(enOf(p.name)), pf = el("input"), cf = el("input");
+    t.className = "cname"; t.rows = 2; t.maxLength = 60; t.value = p.name; pf.type = "file"; pf.accept = "application/pdf,.pdf"; cf.type = "file"; cf.accept = "image/*";
+    ef.appendChild(field("اسم الشركة", t)); ef.appendChild(field("الاسم بالإنجليزي (اختياري)", tEn));
+    ef.appendChild(field("تغيير ملف الـ PDF (اختياري)", pf)); ef.appendChild(field("تغيير الغلاف (اختياري)", cf));
+    var acts = el("div", "acts");
+    var save = btn("حفظ", "btn small", function () {
+      if (busy) return;
+      var name = cleanPName(t.value), nPdf = pf.files[0], nCv = cf.files[0], made = [], patch = {};
+      if (name.length < 2) return msg("اكتب اسم الشركة.", true);
+      lock(save, true); msg("جارٍ الحفظ...");
+      (nPdf ? upPdf(nPdf).then(function (u) { patch.pdf = u; made.push(u); }) : Promise.resolve())
+        .then(function () { return nCv || (nPdf && !p.cover) ? upCover(nCv, nPdf).then(function (c) { if (c) { patch.cover = c; made.push(c); } }) : null; })
+        .then(function () { return siteUpdate(function (d) { (Array.isArray(d.profiles) ? d.profiles : []).forEach(function (o) { if (o && o.id === p.id) { o.name = name; if (patch.pdf) o.pdf = patch.pdf; if (patch.cover) o.cover = patch.cover; } }); enPut(d, [[name, tEn.value]]); }); })
+        .then(function () { if (patch.pdf && p.pdf) removeObj(p.pdf); if (patch.cover && p.cover) removeObj(p.cover); drawProfiles(); msg("تم حفظ التعديل."); })
+        .catch(function (e) { made.forEach(removeObj); msg(e.message || "فشل الحفظ.", true); }).then(function () { lock(save, false); });
+    });
+    acts.appendChild(save); acts.appendChild(btn("إلغاء", "edit", drawProfiles));
+    ef.appendChild(acts); row.appendChild(ef);
+  }
+  function removeProf(p, b) {
+    lock(b, true); msg("جارٍ الحذف...");
+    siteUpdate(function (d) { d.profiles = (Array.isArray(d.profiles) ? d.profiles : []).filter(function (o) { return !(o && o.id === p.id); }); })
+      .then(function () { removeObj(p.pdf); removeObj(p.cover); drawProfiles(); msg("تم الحذف."); })
+      .catch(function (e) { msg(e.message || "فشل الحذف.", true); }).then(function () { busy = false; });
+  }
+  function moveProf(id, dir) {
+    busy = true; msg("جارٍ الترتيب...");
+    siteUpdate(function (d) {
+      var list = Array.isArray(d.profiles) ? d.profiles : [], i = -1;
+      list.forEach(function (o, j) { if (o && o.id === id) i = j; });
+      var j = i + dir; if (i < 0 || j < 0 || j >= list.length) return;
+      var tmp = list[i]; list[i] = list[j]; list[j] = tmp; d.profiles = list;
+    }).then(function () { drawProfiles(); msg(""); })
+      .catch(function (e) { msg(e.message || "فشل الترتيب.", true); }).then(function () { busy = false; });
+  }
+
   // ======================= نماذج الإعدادات (مبنية من وصف) =======================
   var FORMS = {
     home: [
@@ -750,7 +924,7 @@
               seen[s.title] = 1; if (!s.icon) s.icon = "⭐";
               if (s._o && s._o !== s.title) ctx.renames.push([s._o, s.title]);
             });
-            next.appsSvc = 1; next.itemsInit = 1; // بعد أول حفظ للخدمات يُحترم اختيارك (لو حذفت خدمة المواقع أو التطبيقات ماترجعش لوحدها)
+            next.appsSvc = 1; next.itemsInit = 1; next.profSvc = 1; // بعد أول حفظ للخدمات يُحترم اختيارك (لو حذفت خدمة المواقع أو التطبيقات ماترجعش لوحدها)
           }
           if (spec.k === "stats") arr.forEach(function (s) { if (s.n === "" || !s.label) throw new Error("أكمل الرقم والوصف في كل سطر من الأرقام."); });
           if (spec.k === "social") arr.forEach(function (s) { if (!s.name || !/^https:\/\//i.test(s.url || "")) throw new Error("رابط السوشيال يجب أن يبدأ بـ https:// ومعه اسم."); });
@@ -837,7 +1011,7 @@
     var next = JSON.parse(JSON.stringify(RAW)), ctx = { olds: [], renames: [] }, chain = Promise.resolve();
     FIELDS[tab].forEach(function (f) { chain = chain.then(function () { return f.collect(next, ctx); }); });
     chain.then(function () { return readFresh(); })
-      .then(function (fresh) { ["clients", "apps", "workPlat", "en"].forEach(function (k) { if (k in fresh) next[k] = fresh[k]; else delete next[k]; }); return persist(next); })
+      .then(function (fresh) { ["clients", "apps", "workPlat", "en", "pkgs", "profiles"].forEach(function (k) { if (k in fresh) next[k] = fresh[k]; else delete next[k]; }); return persist(next); })
       .then(function () {
         return ctx.renames.reduce(function (p, rn) { return p.then(function () { return api("/rest/v1/works?cat=eq." + encodeURIComponent(rn[0]), { method: "PATCH", json: { cat: rn[1] } }); }); }, Promise.resolve());
       })
@@ -908,7 +1082,7 @@
       var d; try { d = sanitizeBackup(JSON.parse(txt)); } catch (e) { throw new Error(e.message && e.message.indexOf("ليس") >= 0 ? e.message : "الملف تالف أو ليس نسخة صحيحة."); }
       var up = function (table, rows) { return rows.length ? api("/rest/v1/" + table + "?on_conflict=id", { method: "POST", json: rows, prefer: "resolution=merge-duplicates,return=minimal" }) : null; };
       return persist(d.settings).then(function () { return up("works", d.works); }).then(function () { return up("ads", d.ads); }).then(function () {
-        RAW = d.settings; M = A.withAppSvcs(A.merge(C0, RAW), RAW); catSelect($("#wCat")); Object.keys(FORMS).forEach(buildForm); drawClients(); drawApps();
+        RAW = d.settings; M = A.withAppSvcs(A.merge(C0, RAW), RAW); catSelect($("#wCat")); Object.keys(FORMS).forEach(buildForm); drawClients(); drawApps(); drawPkgs(); drawProfiles();
         return refresh();
       }).then(function () { msg("تم الاسترجاع: " + d.works.length + " عمل، " + d.ads.length + " عرض، مع كل الإعدادات."); });
     }).catch(function (e) { msg(e.message || "فشل الاسترجاع.", true); }).then(function () { lock(b, false); });
@@ -935,10 +1109,12 @@
   $("#aAdd").addEventListener("click", addAd);
   $("#cAdd").addEventListener("click", addClient);
   $("#pAdd").addEventListener("click", addApp);
+  $("#pkSave").addEventListener("click", savePkgs);
+  $("#fAdd").addEventListener("click", addProf);
   $("#pKind").addEventListener("change", function () { $("#pUrlL").firstChild.textContent = urlLabel(this.value); });
   function enter() {
     $("#loginBox").hidden = true; $("#app").hidden = false;
-    return A.loadSettings(C0).then(function (raw) { RAW = raw || {}; M = A.withAppSvcs(A.merge(C0, RAW), RAW); catSelect($("#wCat")); Object.keys(FORMS).forEach(buildForm); drawClients(); drawApps(); initAddBg(); return loadPriv(); });
+    return A.loadSettings(C0).then(function (raw) { RAW = raw || {}; M = A.withAppSvcs(A.merge(C0, RAW), RAW); catSelect($("#wCat")); Object.keys(FORMS).forEach(buildForm); drawClients(); drawApps(); drawPkgs(); drawProfiles(); initAddBg(); return loadPriv(); });
   }
   $("#logout").addEventListener("click", function () { clearSess(); $("#pass").value = ""; $("#app").hidden = true; $("#loginBox").hidden = false; });
   function login() {

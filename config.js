@@ -73,7 +73,27 @@ window.CONFIG = {
     { icon: "🏠", title: "تصوير العقارات", text: "تصوير داخلي وخارجي وبالطائرة للمنازل والمشاريع لإبراز أفضل ما فيها." },
     { icon: "🌐", title: "تصميم المواقع الإلكترونية", text: "مواقع سريعة وأنيقة تعمل على الجوال والكمبيوتر، مع لوحة تحكم سهلة لإدارة المحتوى." },
     { icon: "📱", title: "تصميم التطبيقات", text: "تطبيقات جوال وتطبيقات ويب بتصميم عصري وتجربة استخدام سهلة، جاهزة للنشر والتحميل." },
+    { icon: "📘", title: "بروفايل لمشروعك", text: "نصمم بروفايل احترافي لشركتك أو مشروعك يعرض خدماتك وأعمالك بشكل يليق بيك. تصفح نماذج من البروفايلات اللي صممناها.", titleEn: "Company Profiles", textEn: "We design a professional profile for your company or project that presents your services and work. Flip through profiles we designed." },
   ],
+  // بروفايلات الشركات (PDF + غلاف): تُدار من لوحة الإدارة
+  profiles: [],
+  // باقات التسويق الشهرية جوه خدمة «التسويق والإسبونسر». كل الأرقام والنصوص تتعدل من لوحة الإدارة. الأسعار بالريال.
+  pkgs: {
+    title: "باقات التسويق الشهرية", titleEn: "Monthly marketing packages",
+    sub: "اختار باقتك، وعدّل عدد الفيديوهات والبوستات والمدة، والسعر يتحسب لك على طول.", subEn: "Pick a package, adjust videos, posts and months, and the price updates right away.",
+    vid: 100, vidP: 350, post: 50,
+    disc: [{ m: 2, p: 10 }, { m: 3, p: 20 }, { m: 6, p: 30 }],
+    list: [
+      { id: "starter", name: "البداية", nameEn: "Starter", price: 1500, plats: 2, posts: 20, stories: 0, videos: 4, badge: "", badgeEn: "",
+        items: ["حملة إعلانية على منصة واحدة", "كتابة المحتوى والهاشتاجات"], itemsEn: ["Ad campaign on 1 platform", "Captions and hashtags"] },
+      { id: "advanced", name: "المتقدمة", nameEn: "Advanced", price: 3000, plats: 3, posts: 30, stories: 30, videos: 8, badge: "", badgeEn: "",
+        items: ["حملات إعلانية على 3 منصات", "كتابة المحتوى والهاشتاجات", "تقرير شهري بالنتائج"], itemsEn: ["Ad campaigns on 3 platforms", "Captions and hashtags", "Monthly results report"] },
+      { id: "pro", name: "الاحترافية", nameEn: "Pro", price: 5000, plats: 99, posts: 30, stories: 30, videos: 12, badge: "الأكثر طلبًا", badgeEn: "Most popular",
+        items: ["يوم تصوير في الشهر", "حملات إعلانية على كل المنصات", "الرد على الرسائل والتعليقات", "تقرير شهري بالنتائج"], itemsEn: ["One shooting day a month", "Ad campaigns on all platforms", "Replying to messages and comments", "Monthly results report"] },
+      { id: "elite", name: "الشاملة", nameEn: "Elite", price: 8000, plats: 99, posts: 10, stories: 30, videos: 20, badge: "", badgeEn: "",
+        items: ["حملات إعلانية على كل المنصات", "كتابة المحتوى والهاشتاجات"], itemsEn: ["Ad campaigns on all platforms", "Captions and hashtags"] }
+    ]
+  },
   // عملاؤنا (شعار واسم فقط) ومعرض المواقع والتطبيقات: يُداران من لوحة الإدارة
   clients: [],
   workPlat: {},

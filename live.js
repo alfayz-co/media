@@ -18,10 +18,12 @@
   lin.maxLength = 1000; lin.placeholder = "اكتب رسالتك..."; lin.autocomplete = "off"; lbtn.type = "submit"; lform.appendChild(lin); lform.appendChild(lbtn);
   var intro = el("form", "live-intro"), nm = el("input"), ph = el("input"), go = el("button", "btn small", "ابدأ المحادثة");
   nm.placeholder = "اسمك"; nm.maxLength = 60; nm.autocomplete = "name"; ph.placeholder = "رقم جوالك"; ph.maxLength = 20; ph.type = "tel"; ph.dir = "ltr"; ph.inputMode = "tel"; go.type = "submit";
-  intro.appendChild(el("p", "", "اكتب اسمك ورقم جوالك، وطلبك يوصل للدعم الفني على طول ويرد عليك هنا. ولو قفلت الصفحة نتواصل معك على رقمك.")); intro.appendChild(nm); intro.appendChild(ph);
+  intro.appendChild(el("p", "", "اكتب اسمك ورقم جوالك، وطلبك يوصل للدعم الفني على طول ويرد عليك هنا. ولو قفلت الصفحة نتواصل معك على رقمك."));
+  var pend = el("p", "live-pend", ""); pend.hidden = true; intro.appendChild(pend); // ملخص الطلب (زي الباقة اللي اختارها) قبل ما يبعت
+  intro.appendChild(nm); intro.appendChild(ph);
   var backB = el("button", "live-back", "→ رجوع للمساعد"); backB.type = "button";
   var ibtns = el("div", "live-ibtns"); ibtns.appendChild(go); ibtns.appendChild(backB); intro.appendChild(ibtns);
-  backB.addEventListener("click", function () { pending = ""; note.textContent = ""; setMode(false); });
+  backB.addEventListener("click", function () { pending = ""; pend.hidden = true; note.textContent = ""; setMode(false); });
   var note = el("p", "live-note", ""); box.appendChild(intro); box.appendChild(list); box.appendChild(note); box.appendChild(lform);
   chat.insertBefore(box, form);
   var tog = el("button", "live-tog", "💬 تحدث مع موظف"); tog.type = "button"; head.insertBefore(tog, head.querySelector("button"));
@@ -63,6 +65,7 @@
   // المساعد الآلي بيحوّل هنا: «تحدث مع الدعم الفني»
   window.ALF_LIVE = { open: function (q) {
     pending = String(q || "").slice(0, 500);
+    pend.textContent = /\n/.test(pending) ? pending : ""; pend.hidden = !pend.textContent;
     setMode(true);
     if (tid && sec && pending) { send("(من المساعد) " + pending); pending = ""; }
   } };

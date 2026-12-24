@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>لوحة إدارة الفايز</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co https://www.tiktok.com; base-uri 'self'; object-src 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co https://www.tiktok.com; base-uri 'self'; object-src 'none'; form-action 'none'">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="logofx.css">
-<link rel="stylesheet" href="admin.css">
+<link rel="stylesheet" href="admin.css?v=19">
 </head>
 <body class="adm">
 <main class="wrap">
@@ -36,6 +36,8 @@
         <button class="t" data-tab="services" type="button">🛠 الخدمات</button>
         <button class="t" data-tab="clients" type="button">👥 العملاء</button>
         <button class="t" data-tab="apps" type="button">🌐 المواقع والتطبيقات</button>
+        <button class="t" data-tab="pkgs" type="button">📦 باقات التسويق</button>
+        <button class="t" data-tab="profiles" type="button">📘 البروفايلات</button>
         <button class="t" data-tab="brand" type="button">🎨 الهوية والمظهر</button>
         <button class="t" data-tab="contact" type="button">☎ التواصل</button>
         <button class="t" data-tab="chat" type="button">💬 الشات</button>
@@ -140,6 +142,23 @@
       <h2>المواقع والتطبيقات الحالية</h2>
       <div class="list" id="pList"></div>
     </section>
+    <section id="tab-pkgs" class="panel" hidden>
+      <h2>باقات التسويق الشهرية</h2>
+      <p class="hint">بتظهر جوه خدمة «التسويق والإسبونسر» في صفحة أعمالنا. الأسعار بالريال، والموقع بيحوّلها للجنيه أو الدولار لوحده حسب دولة الزائر. البوستات والفيديوهات والستوري بتتكتب في الكارت لوحدها من الأرقام، واكتب تحتها باقي المميزات (كل ميزة في سطر).</p>
+      <div id="pkEdit"></div>
+      <button class="btn" id="pkSave" type="button">حفظ الباقات</button>
+    </section>
+    <section id="tab-profiles" class="panel" hidden>
+      <h2>إضافة بروفايل شركة</h2>
+      <p class="hint">بيظهر في خانة «بروفايل لمشروعك» في صفحة أعمالنا. الزائر بيدوس على الكارت ويقلّب صفحات البروفايل جوه الموقع. لو مارفعتش غلاف، الموقع بياخد أول صفحة من الـ PDF غلاف.</p>
+      <label for="fName">اسم الشركة<textarea id="fName" class="cname" maxlength="60" rows="2"></textarea></label>
+      <label for="fNameEn">الاسم بالإنجليزي (اختياري)<input id="fNameEn" dir="ltr" maxlength="100" placeholder="English (optional)"></label>
+      <label for="fPdf">ملف البروفايل PDF (حتى 50 ميجا)<input id="fPdf" type="file" accept="application/pdf,.pdf"></label>
+      <label for="fCover">صورة الغلاف (اختياري)<input id="fCover" type="file" accept="image/*"></label>
+      <button class="btn" id="fAdd" type="button">إضافة البروفايل</button>
+      <h2>البروفايلات الحالية</h2>
+      <div class="list" id="fList"></div>
+    </section>
     <section id="tab-brand" class="panel" hidden>
       <h2>الهوية</h2>
       <p class="hint">اسم الشركة والشعار واللون الرئيسي للموقع.</p>
@@ -172,9 +191,9 @@
 </main>
 <script src="config.js"></script>
 <script src="logo.js"></script>
-<script src="lib.js?v=18"></script>
+<script src="lib.js?v=19"></script>
 <script src="auth.js"></script>
-<script src="admin.js?v=18"></script>
+<script src="admin.js?v=19"></script>
 <script src="notify.js"></script>
 </body>
 </html>
