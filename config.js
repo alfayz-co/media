@@ -81,7 +81,9 @@ window.CONFIG = {
   pkgs: {
     title: "باقات التسويق الشهرية", titleEn: "Monthly marketing packages",
     sub: "اختار باقتك، وعدّل عدد الفيديوهات والبوستات والمدة، والسعر يتحسب لك على طول.", subEn: "Pick a package, adjust videos, posts and months, and the price updates right away.",
-    vid: 100, vidP: 350, post: 50,
+    vid: 100, vidP: 350, post: 50, plat: 300, platMax: 7, platAll: 5,
+    ugcTip: "UGC يعني فيديوهات بأشخاص حقيقيين بيجرّبوا منتجك أو خدمتك ويتكلموا عنها بشكل طبيعي زي تجربة عميل، فبتبان صادقة وبتقنع أكتر.",
+    ugcTipEn: "UGC means videos with real people trying your product or service and talking about it naturally, like a customer's experience, so they feel honest and convince more.",
     disc: [{ m: 2, p: 10 }, { m: 3, p: 20 }, { m: 6, p: 30 }],
     list: [
       { id: "starter", name: "البداية", nameEn: "Starter", price: 1500, plats: 2, posts: 20, stories: 0, videos: 4, badge: "", badgeEn: "",

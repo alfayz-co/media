@@ -603,9 +603,16 @@
     g.appendChild(field("السطر تحت العنوان", F.sub)); g.appendChild(field("السطر بالإنجليزي", F.subEn));
     g.appendChild(el("h3", "", "أسعار الزيادة (بالريال)"));
     var tw = el("div", "two three");
-    F.vid = numIn(d.vid, 0, 100000); F.vidP = numIn(d.vidP, 0, 100000); F.post = numIn(d.post, 0, 100000);
-    tw.appendChild(field("فيديو زيادة بدون تصوير أشخاص", F.vid)); tw.appendChild(field("فيديو بتصوير أشخاص", F.vidP)); tw.appendChild(field("بوست زيادة", F.post));
+    F.vid = numIn(d.vid, 0, 100000); F.vidP = numIn(d.vidP, 0, 100000); F.post = numIn(d.post, 0, 100000); F.plat = numIn(d.plat == null ? 300 : d.plat, 0, 100000);
+    tw.appendChild(field("فيديو زيادة بدون تصوير أشخاص", F.vid)); tw.appendChild(field("فيديو UGC", F.vidP)); tw.appendChild(field("بوست زيادة", F.post));
     g.appendChild(tw);
+    var tw2 = el("div", "two three");
+    F.platMax = numIn(d.platMax == null ? 7 : d.platMax, 2, 20); F.platAll = numIn(d.platAll == null ? 5 : d.platAll, 2, 20);
+    tw2.appendChild(field("منصة زيادة في الشهر", F.plat)); tw2.appendChild(field("أقصى عدد منصات", F.platMax)); tw2.appendChild(field("من كام منصة نقترح باقة كل المنصات", F.platAll));
+    g.appendChild(tw2);
+    F.ugcTip = el("textarea"); F.ugcTip.rows = 2; F.ugcTip.maxLength = 300; F.ugcTip.value = d.ugcTip || "";
+    F.ugcTipEn = el("textarea"); F.ugcTipEn.rows = 2; F.ugcTipEn.maxLength = 400; F.ugcTipEn.dir = "ltr"; F.ugcTipEn.value = d.ugcTipEn || "";
+    g.appendChild(field("شرح UGC اللي بيظهر على علامة ⓘ", F.ugcTip)); g.appendChild(field("شرح UGC بالإنجليزي", F.ugcTipEn));
     g.appendChild(el("h3", "", "خصم المدة"));
     g.appendChild(el("p", "hint", "مثال: من 2 شهور خصم 10%. خلي النسبة 0 عشان تلغي الخصم ده."));
     F.disc = [];
@@ -641,6 +648,8 @@
     var F = PK.F, out = {
       title: F.title.value.trim(), titleEn: F.titleEn.value.trim(), sub: F.sub.value.trim(), subEn: F.subEn.value.trim(),
       vid: Math.max(0, n0(F.vid, 100)), vidP: Math.max(0, n0(F.vidP, 350)), post: Math.max(0, n0(F.post, 50)),
+      plat: Math.max(0, n0(F.plat, 300)), platMax: Math.min(20, Math.max(2, n0(F.platMax, 7))), platAll: Math.min(20, Math.max(2, n0(F.platAll, 5))),
+      ugcTip: F.ugcTip.value.trim(), ugcTipEn: F.ugcTipEn.value.trim(),
       disc: F.disc.map(function (x) { return { m: Math.max(2, n0(x[0], 2)), p: Math.min(90, Math.max(0, n0(x[1], 0))) }; }),
       list: F.pk.map(function (f) {
         var pl = n0(f.plats, 99);

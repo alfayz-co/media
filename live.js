@@ -18,7 +18,7 @@
   lin.maxLength = 1000; lin.placeholder = "اكتب رسالتك..."; lin.autocomplete = "off"; lbtn.type = "submit"; lform.appendChild(lin); lform.appendChild(lbtn);
   var intro = el("form", "live-intro"), nm = el("input"), ph = el("input"), go = el("button", "btn small", "ابدأ المحادثة");
   nm.placeholder = "اسمك"; nm.maxLength = 60; nm.autocomplete = "name"; ph.placeholder = "رقم جوالك"; ph.maxLength = 20; ph.type = "tel"; ph.dir = "ltr"; ph.inputMode = "tel"; go.type = "submit";
-  intro.appendChild(el("p", "", "اكتب اسمك ورقم جوالك، وطلبك يوصل للدعم الفني على طول ويرد عليك هنا. ولو قفلت الصفحة نتواصل معك على رقمك."));
+  intro.appendChild(el("p", "", "سجّل اسمك ورقم جوالك، وطلبك يوصل لنا على طول وهنتواصل معاك خلال دقائق."));
   var pend = el("p", "live-pend", ""); pend.hidden = true; intro.appendChild(pend); // ملخص الطلب (زي الباقة اللي اختارها) قبل ما يبعت
   intro.appendChild(nm); intro.appendChild(ph);
   var backB = el("button", "live-back", "→ رجوع للمساعد"); backB.type = "button";
@@ -37,16 +37,16 @@
   }
   function add(m) {
     if (m.id <= after) return; after = m.id; ls("alf_after", String(after));
-    list.appendChild(el("div", "m " + (m.sender === "v" ? "me" : "bot"), m.body)); list.scrollTop = list.scrollHeight;
+    list.appendChild(el("div", "m " + (m.sender === "v" ? "me" : "bot"), m.sender === "v" ? String(m.body || "").replace(/^\(من المساعد\) /, "") : m.body)); list.scrollTop = list.scrollHeight;
   }
   function poll() {
-    if (!tid || chat.hidden) return;
-    rpc("chat_poll", { p_tid: tid, p_secret: sec, p_after: after }).then(function (rows) { rows.forEach(add); }).catch(function () {});
+    if (!tid || chat.hidden) return Promise.resolve();
+    return rpc("chat_poll", { p_tid: tid, p_secret: sec, p_after: after }).then(function (rows) { rows.forEach(add); }).catch(function () {});
   }
   function send(text, name, phone) {
     note.textContent = "";
     return rpc("chat_send", { p_tid: tid, p_secret: sec, p_name: name || ls("alf_tn") || "", p_phone: phone || ls("alf_tp") || "", p_body: text })
-      .then(function () { poll(); }).catch(function () { note.textContent = "تعذر الإرسال، حاول بعد قليل أو تواصل واتساب."; });
+      .then(function () { return Promise.resolve(poll()).catch(function () {}).then(function () { return true; }); }).catch(function () { note.textContent = "تعذر الإرسال، حاول بعد قليل أو تواصل واتساب."; return false; });
   }
   intro.addEventListener("submit", function (e) {
     e.preventDefault(); if (!nm.value.trim()) { nm.focus(); return; }
@@ -55,19 +55,35 @@
     note.textContent = "";
     tid = rid(14); sec = rid(16); ls("alf_tid", tid); ls("alf_ts", sec); ls("alf_tn", nm.value.trim()); ls("alf_tp", ph.value.trim()); after = 0; ls("alf_after", "0");
     intro.hidden = true; list.hidden = false; lform.hidden = false; list.textContent = "";
-    list.appendChild(el("div", "m bot", "أهلاً " + nm.value.trim() + " 👋 وصل طلبك للدعم الفني، وبيردون عليك هنا في أقرب وقت. تقدر تكتب أي تفاصيل زيادة."));
+    list.appendChild(el("div", "m bot", "أهلاً " + nm.value.trim() + " 👋 وصل طلبك، وهنتواصل معاك خلال دقائق. تقدر تكتب أي تفاصيل زيادة هنا."));
+    try { sessionStorage.setItem("alf_ack", "1"); } catch (e) {}
     // أول رسالة توصل لصاحب الموقع على طول (ومعاها إشعار)، فيها سؤال الزائر لو جاي من المساعد
+    if (pending) { try { sessionStorage.setItem("alf_lastp", pending); } catch (e) {} }
     send(pending ? "(من المساعد) " + pending : "أبغى أتكلم مع الدعم الفني"); pending = "";
     timer = setInterval(poll, 4000); lin.focus();
   });
-  lform.addEventListener("submit", function (e) { e.preventDefault(); var v = lin.value.trim(); if (!v) return; lin.value = ""; send(v); });
+  // رد تلقائي مرة واحدة في الزيارة: إن الطلب وصل وهنتواصل خلال دقائق (مش بيتحفظ كرسالة من الفريق)
+  function ack(force) {
+    var done = false; try { done = sessionStorage.getItem("alf_ack") === "1"; } catch (e) {}
+    if (done && !force) return;
+    try { sessionStorage.setItem("alf_ack", "1"); } catch (e) {}
+    var nmv = ls("alf_tn") || "";
+    list.appendChild(el("div", "m bot", "وصل طلبك ✅ " + (nmv ? "يا " + nmv + "، " : "") + "هنتواصل معاك خلال دقائق.")); list.scrollTop = list.scrollHeight;
+  }
+  lform.addEventListener("submit", function (e) { e.preventDefault(); var v = lin.value.trim(); if (!v) return; lin.value = ""; send(v).then(function (ok) { if (ok) ack(false); }); });
   tog.addEventListener("click", function () { setMode(!on); });
   // المساعد الآلي بيحوّل هنا: «تحدث مع الدعم الفني»
   window.ALF_LIVE = { open: function (q) {
     pending = String(q || "").slice(0, 500);
     pend.textContent = /\n/.test(pending) ? pending : ""; pend.hidden = !pend.textContent;
     setMode(true);
-    if (tid && sec && pending) { send("(من المساعد) " + pending); pending = ""; }
+    if (tid && sec && pending) {
+      // نفس الطلب مايتبعتش مرتين ورا بعض (لو داس على الزرار تاني)
+      var last = ""; try { last = sessionStorage.getItem("alf_lastp") || ""; } catch (e) {}
+      if (last !== pending) { try { sessionStorage.setItem("alf_lastp", pending); } catch (e) {} send("(من المساعد) " + pending).then(function (ok) { if (ok) ack(true); else try { sessionStorage.removeItem("alf_lastp"); } catch (e) {} }); }
+      else ack(false);
+      pending = "";
+    }
   } };
   document.getElementById("chatClose").addEventListener("click", function () { clearInterval(timer); on = on; });
   document.getElementById("chatFab").addEventListener("click", function () { if (on) { poll(); clearInterval(timer); timer = setInterval(poll, 4000); } });

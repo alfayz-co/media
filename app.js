@@ -790,7 +790,8 @@
       var sv = C.services.filter(function (x) { return x.title === cur; })[0], pb = $("#platBar");
       var its = sv && Array.isArray(sv.items) ? sv.items.filter(function (x) { return x && typeof x.t === "string" && x.t; }) : [];
       if (!pb) { pb = el("div", "plat-bar"); pb.id = "platBar"; $("#wGrid").parentNode.insertBefore(pb, $("#wGrid")); }
-      pb.textContent = ""; pb.hidden = !its.length || !!ALF.appKind(cur);
+      var mkt = !!(window.ALF_PKGS && window.ALF_PKGS.isMkt(cur));
+      pb.textContent = ""; pb.hidden = !its.length || !!ALF.appKind(cur) || mkt; // كروت الحملات اتشالت من التسويق بطلب كريم (الباقات بتشرحه)
       if (!pb.hidden) {
         var base = list;
         if (plat && !its.some(function (x) { return x.id === plat; })) plat = "";
@@ -805,7 +806,7 @@
         if (plat) list = base.filter(function (w) { return WP[w.id] === plat; });
       }
       var g = $("#wGrid"); g.textContent = "";
-      $("#empty").hidden = list.length > 0;
+      $("#empty").hidden = list.length > 0 || mkt;
       list.forEach(function (w, i) { g.appendChild(w._prof ? window.ALF_PKGS.profCard(w, safePath) : card(w, i, { box: true })); });
     }
     drawTabs();

@@ -20,7 +20,8 @@
     });
     var disc = (Array.isArray(P.disc) ? P.disc : []).map(function (d) { return { m: num(d && d.m, 0, 0, 60), p: num(d && d.p, 0, 0, 90) }; }).filter(function (d) { return d.m >= 2 && d.p > 0; }).sort(function (a, b) { return a.m - b.m; });
     return { title: String(P.title || ""), titleEn: String(P.titleEn || ""), sub: String(P.sub || ""), subEn: String(P.subEn || ""),
-      vid: num(P.vid, 100, 0, 1e6), vidP: num(P.vidP, 350, 0, 1e6), post: num(P.post, 50, 0, 1e6), disc: disc, list: list };
+      vid: num(P.vid, 100, 0, 1e6), vidP: num(P.vidP, 350, 0, 1e6), post: num(P.post, 50, 0, 1e6), plat: num(P.plat, 300, 0, 1e6), platMax: num(P.platMax, 7, 2, 20), platAll: num(P.platAll, 5, 2, 20),
+      ugcTip: String(P.ugcTip || "").trim().slice(0, 300), ugcTipEn: String(P.ugcTipEn || "").trim().slice(0, 400), disc: disc, list: list };
   }
   function pName(p) { return EN && p.nameEn ? p.nameEn : p.name; }
   function discOf(P, m) { var d = 0; P.disc.forEach(function (x) { if (m >= x.m) d = x.p; }); return d; }
@@ -52,8 +53,9 @@
     host.appendChild(head);
     var grid = el("div", "pk-grid"); host.appendChild(grid);
     var calc = el("div", "pk-calc"); calc.id = "pkCalc"; host.appendChild(calc);
-    var S = { i: Math.min(2, P.list.length - 1), v: 0, vp: 0, po: 0, m: 1 };
-    function reset(i) { var p = P.list[i]; S.i = i; S.v = p.videos; S.vp = 0; S.po = p.posts; }
+    var S = { i: Math.min(2, P.list.length - 1), v: 0, vp: 0, po: 0, pl: 0, m: 1 };
+    function lim(p) { return p.plats > 0 && p.plats < 99; } // الباقة ليها عدد منصات محدد (مش كل المنصات)
+    function reset(i) { var p = P.list[i]; S.i = i; S.v = p.videos; S.vp = 0; S.po = p.posts; S.pl = lim(p) ? p.plats : 0; }
     var cards = [];
     P.list.forEach(function (p, i) {
       var c = el("article", "pk" + (p.badge ? " hot" : "") + " t" + Math.min(i, 3));
@@ -72,7 +74,8 @@
       cards.push({ el: c, amt: pr.firstChild, p: p }); grid.appendChild(c);
     });
     reset(S.i);
-    function monthly() { var p = P.list[S.i]; return p.price + Math.max(0, S.v - p.videos) * P.vid + S.vp * P.vidP + Math.max(0, S.po - p.posts) * P.post; }
+    function costOf(p) { return p.price + Math.max(0, S.v - p.videos) * P.vid + S.vp * P.vidP + Math.max(0, S.po - p.posts) * P.post + (lim(p) ? Math.max(0, S.pl - p.plats) * P.plat : 0); }
+    function monthly() { return costOf(P.list[S.i]); }
     // أعلى باقة اختياراتك وصلت لمحتواها (الباقة اللي بوستاتها أقل بتتقارن بالفيديوهات بس)
     function reached() {
       var cur = P.list[S.i], vids = S.v, best = -1;
@@ -80,12 +83,15 @@
         var n = P.list[j], okV = vids >= n.videos, okP = n.posts < cur.posts ? true : S.po >= n.posts;
         if (n.videos > 0 && okV && okP) best = j;
       }
+      // لو زوّد المنصات لحد عدد معين في باقة محدودة المنصات، يتقترح عليه أول باقة فيها كل المنصات
+      if (lim(cur) && S.pl >= P.platAll) for (var k = S.i + 1; k < P.list.length; k++) if (!lim(P.list[k])) { if (k > best) best = k; break; }
       return best;
     }
     function summary() {
       var p = P.list[S.i], d = discOf(P, S.m), CU = window.ALF_CUR, monL = CU ? CU.amount(monthly()) : monthly(), totL = d ? (CU ? CU.round(monL * S.m * (1 - d / 100)) : Math.round(monL * S.m * (1 - d / 100))) : monL * S.m;
       var L = [tt("أبغى باقة «" + p.name + "» من التسويق والإسبونسر", "I'd like the «" + pName(p) + "» marketing package")];
-      L.push(tt("الفيديوهات: " + S.v + (S.vp ? " + " + S.vp + " بتصوير أشخاص" : ""), "Videos: " + S.v + (S.vp ? " + " + S.vp + " with people filming" : "")));
+      L.push(lim(p) ? tt("المنصات: " + S.pl, "Platforms: " + S.pl) : tt("المنصات: كل المنصات", "Platforms: all"));
+      L.push(tt("الفيديوهات: " + S.v + (S.vp ? " + " + S.vp + " UGC" : ""), "Videos: " + S.v + (S.vp ? " + " + S.vp + " UGC" : "")));
       L.push(tt("البوستات: " + S.po, "Posts: " + S.po));
       L.push(tt("المدة: " + monthsTxt(S.m) + (d ? " (خصم " + d + "%)" : ""), "Duration: " + S.m + (S.m === 1 ? " month" : " months") + (d ? " (" + d + "% off)" : "")));
       L.push(tt("السعر الشهري: ", "Monthly: ") + (CU ? CU.fmtN(monL, true) : monL));
@@ -93,15 +99,28 @@
       return L.join("\n");
     }
     function monthsTxt(m) { return m === 1 ? "شهر" : m === 2 ? "شهرين" : m <= 10 ? m + " شهور" : m + " شهر"; }
-    function stepper(label, hint, get, set, min) {
-      var r = el("div", "pk-step"), t = el("div", "pk-st"); t.appendChild(el("b", "", label)); if (hint) t.appendChild(el("small", "", hint)); r.appendChild(t);
+    function stepper(label, hint, get, set, min, max, tip) {
+      max = max || 200;
+      var r = el("div", "pk-step"), t = el("div", "pk-st"), lb = el("b", "", label); t.appendChild(lb);
+      if (tip) lb.appendChild(tipBtn(tip));
+      if (hint) t.appendChild(el("small", "", hint)); r.appendChild(t);
       var w = el("div", "pk-ctl"), mi = el("button", "", "−"), out = el("output", "", String(get())), pl = el("button", "", "+");
       mi.type = pl.type = "button"; mi.setAttribute("aria-label", tt("أقل", "Less")); pl.setAttribute("aria-label", tt("أكتر", "More"));
       mi.disabled = get() <= min;
       mi.addEventListener("click", function () { if (get() > min) { set(get() - 1); draw(); } });
-      pl.addEventListener("click", function () { if (get() < 200) { set(get() + 1); draw(); } });
+      pl.disabled = get() >= max;
+      pl.addEventListener("click", function () { if (get() < max) { set(get() + 1); draw(); } });
       w.appendChild(mi); w.appendChild(out); w.appendChild(pl); r.appendChild(w); return r;
     }
+    // علامة ⓘ: الشرح يظهر لما الماوس يقف عليها ويختفي لما يمشي، وعلى الموبايل باللمس
+    function tipBtn(text) {
+      var w = el("span", "pk-tip"), b = el("button", "pk-tipb", "i"), bx = el("span", "pk-tipx", text);
+      b.type = "button"; b.setAttribute("aria-label", tt("شرح", "Info")); bx.setAttribute("role", "tooltip");
+      b.addEventListener("click", function (e) { e.stopPropagation(); var on = !w.classList.contains("open"); document.querySelectorAll(".pk-tip.open").forEach(function (x) { x.classList.remove("open"); }); w.classList.toggle("open", on); });
+      w.addEventListener("mouseleave", function () { w.classList.remove("open"); });
+      w.appendChild(b); w.appendChild(bx); return w;
+    }
+    document.addEventListener("click", function () { document.querySelectorAll(".pk-tip.open").forEach(function (x) { x.classList.remove("open"); }); });
     function draw() {
       var p = P.list[S.i];
       cards.forEach(function (x, j) { x.el.classList.toggle("sel", j === S.i); x.amt.textContent = money(x.p.price); });
@@ -115,8 +134,12 @@
       });
       top.appendChild(tabs); calc.appendChild(top);
       var body = el("div", "pk-cbody"), left = el("div", "pk-ctrls");
+      if (lim(p)) left.appendChild(stepper(tt("المنصات", "Platforms"), tt("فيها " + p.plats + "، وكل منصة زيادة " + money(P.plat) + " في الشهر", p.plats + " included, extra " + money(P.plat) + " a month each"), function () { return S.pl; }, function (x) { S.pl = x; }, p.plats, Math.max(p.plats, P.platMax)));
+      else { var ap = el("div", "pk-step pk-all"), at = el("div", "pk-st"); at.appendChild(el("b", "", tt("المنصات", "Platforms"))); at.appendChild(el("small", "", tt("الباقة دي فيها كل المنصات من غير زيادة", "This package includes all platforms at no extra cost"))); ap.appendChild(at); ap.appendChild(el("span", "pk-allb", tt("كل المنصات ✓", "All ✓"))); left.appendChild(ap); }
       left.appendChild(stepper(tt("فيديوهات (بدون تصوير أشخاص)", "Videos (no people filming)"), tt("فيها " + p.videos + "، والزيادة " + money(P.vid) + " للفيديو", p.videos + " included, extra " + money(P.vid) + " each"), function () { return S.v; }, function (x) { S.v = x; }, p.videos));
-      left.appendChild(stepper(tt("فيديوهات بتصوير أشخاص", "Videos with people filming"), tt(money(P.vidP) + " للفيديو", money(P.vidP) + " each"), function () { return S.vp; }, function (x) { S.vp = x; }, 0));
+      var tip = EN ? (P.ugcTipEn || "UGC means videos with real people trying your product or service and talking about it naturally, like a customer's experience, so they feel honest and convince more.")
+                   : (P.ugcTip || "UGC يعني فيديوهات بأشخاص حقيقيين بيجرّبوا منتجك أو خدمتك ويتكلموا عنها بشكل طبيعي زي تجربة عميل، فبتبان صادقة وبتقنع أكتر.");
+      left.appendChild(stepper(tt("فيديوهات UGC", "UGC videos"), tt(money(P.vidP) + " للفيديو", money(P.vidP) + " each"), function () { return S.vp; }, function (x) { S.vp = x; }, 0, 200, tip));
       left.appendChild(stepper(tt("بوستات (تصميم صور)", "Posts (image designs)"), tt("فيها " + p.posts + "، والزيادة " + money(P.post) + " للبوست", p.posts + " included, extra " + money(P.post) + " each"), function () { return S.po; }, function (x) { S.po = x; }, p.posts));
       var mo = el("div", "pk-months"); mo.appendChild(el("b", "", tt("مدة الاشتراك", "Duration")));
       var mr = el("div", "pk-mchips");
@@ -140,13 +163,13 @@
       var tb = el("div", "pk-tv"); if (d) tb.appendChild(el("s", "", M(fullL))); tb.appendChild(el("b", "", M(totL))); tw.appendChild(tb); sum.appendChild(tw);
       var up = reached();
       if (up >= 0) {
-        var n = P.list[up], nm = n.price + Math.max(0, S.v - n.videos) * P.vid + S.vp * P.vidP + Math.max(0, S.po - n.posts) * P.post;
+        var n = P.list[up], nm = costOf(n);
         var note = el("div", "pk-up");
         note.appendChild(el("p", "", nm < mon
           ? tt("اختياراتك وصلت لمحتوى باقة «" + n.name + "»، ولو حوّلت لها هتوفّر " + money(mon - nm) + " في الشهر.", "Your picks reach the «" + pName(n) + "» package. Switching saves you " + money(mon - nm) + " a month.")
           : tt("اختياراتك وصلت لمحتوى باقة «" + n.name + "» (" + money(n.price) + " في الشهر)، وفيها مميزات أكتر.", "Your picks reach the «" + pName(n) + "» package (" + money(n.price) + " a month), which includes more.")));
         var ub = el("button", "btn small", tt("حوّل لباقة " + n.name, "Switch to " + pName(n))); ub.type = "button";
-        ub.addEventListener("click", function () { S.i = up; S.v = Math.max(n.videos, S.v); S.po = Math.max(n.posts, S.po); draw(); });
+        ub.addEventListener("click", function () { S.i = up; S.v = Math.max(n.videos, S.v); S.po = Math.max(n.posts, S.po); S.pl = lim(n) ? Math.max(n.plats, S.pl) : 0; draw(); });
         note.appendChild(ub); sum.appendChild(note);
       }
       var ob = el("button", "btn pk-order", tt("اطلب الباقة", "Order package")); ob.type = "button";
