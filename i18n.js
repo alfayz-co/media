@@ -21,7 +21,7 @@
     "تصوير البرامج": "TV & Podcast Production", "تصوير برامج تلفزيونية وبودكاست بعدة كاميرات وإضاءة وصوت احترافي.": "Multi-camera TV shows and podcasts with professional lighting and sound.",
     "الإعلانات": "Commercials", "أفكار وتصوير إعلانات تجارية قصيرة تعزز الحضور وتزيد المبيعات.": "Ideas and filming for short commercials that build presence and boost sales.",
     "التسويق والإسبونسر": "Marketing & Sponsorship", "حملات محتوى وتسويق بالرعاية تربط علامتك بالجمهور المناسب.": "Content and sponsored campaigns that connect your brand with the right audience.",
-    "الحفلات والفعاليات": "Events & Celebrations", "تغطية كاملة للحفلات والمؤتمرات والمعارض، تصوير وبث ولقطات سريعة.": "Full coverage of parties, conferences and exhibitions: filming, live streaming and quick edits.",
+    "الحفلات والفعاليات": "Events & Celebrations", "تغطية كاملة للحفلات والمؤتمرات والمعارض، تصوير وبث ولقطات سريعة.": "Full coverage of parties, conferences and exhibitions: filming, live streaming and quick edits.", "تغطية كاملة للحفلات والمؤتمرات والمعارض، تصوير ولقطات سريعة.": "Full coverage of parties, conferences and exhibitions: filming and quick clips.",
     "المونتاج": "Video Editing", "مونتاج وتصحيح ألوان ومؤثرات وصوت لإخراج فيديو بمستوى سينمائي.": "Editing, color grading, effects and sound for a cinematic finish.",
     "الجرافيك": "Graphic Design", "هوية بصرية وتصاميم سوشيال ميديا وموشن جرافيك.": "Brand identity, social media designs and motion graphics.",
     "تصوير العقارات": "Real Estate Filming", "تصوير داخلي وخارجي وبالطائرة للمنازل والمشاريع لإبراز أفضل ما فيها.": "Interior, exterior and drone filming that shows homes and projects at their best.",

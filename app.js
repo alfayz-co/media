@@ -771,7 +771,10 @@
         tabs.appendChild(b);
       });
       var s = C.services.filter(function (x) { return x.title === cur; })[0];
-      $("#svcDesc").textContent = s ? s.text : "كل ما تحتاجه من التصوير حتى التسويق، في مكان واحد.";
+      // شرح الخدمة في كارت منوّر (ما عدا التسويق والإسبونسر: الباقات بتشرحه)
+      var dEl = $("#svcDesc"), mkt = s && window.ALF_PKGS && window.ALF_PKGS.isMkt(s.title);
+      dEl.textContent = s ? (!mkt && s.desc ? s.desc : s.text) : "كل ما تحتاجه من التصوير حتى التسويق، في مكان واحد.";
+      dEl.classList.toggle("hl", !mkt);
       var on = $(".tab.on", tabs);
       if (on && tabs.scrollWidth > tabs.clientWidth) tabs.scrollLeft += on.getBoundingClientRect().left + on.offsetWidth / 2 - (tabs.getBoundingClientRect().left + tabs.clientWidth / 2);
     }
@@ -1027,7 +1030,7 @@
     C = ALF.withAppSvcs(ALF.merge(C, o), o);
     if (window.ALF_I18N) { // الأسماء بالإنجليزي اللي كريم بيكتبها في لوحة الإدارة
       var em = {}; if (C.en && typeof C.en === "object") Object.keys(C.en).forEach(function (k) { em[k] = C.en[k]; });
-      (C.services || []).forEach(function (s) { if (s && s.title && s.titleEn) em[s.title] = s.titleEn; if (s && s.text && s.textEn) em[s.text] = s.textEn; });
+      (C.services || []).forEach(function (s) { if (s && s.title && s.titleEn) em[s.title] = s.titleEn; if (s && s.text && s.textEn) em[s.text] = s.textEn; if (s && s.desc && s.descEn) em[s.desc] = s.descEn; });
       window.ALF_I18N.add(em);
     }
     main();
