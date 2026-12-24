@@ -6,7 +6,7 @@
   window.ALF_LANG = L;
 
   var D = {
-    "الفايز": "ALFAYZ", "الرئيسية": "Home", "أعمالنا": "Our Work", "العروض": "Offers", "تواصل معنا": "Contact Us", "القائمة": "Menu",
+    "الفايز": "ALFAYZ", "سجّل اسمك ورقم جوالك، وطلبك يوصل لنا على طول وهنتواصل معاك خلال دقائق.": "Leave your name and mobile number. Your request reaches us right away and we'll contact you within minutes.", "الرئيسية": "Home", "أعمالنا": "Our Work", "العروض": "Offers", "تواصل معنا": "Contact Us", "القائمة": "Menu",
     "إنتاج إعلامي وتصوير احترافي في الرياض": "Media production & professional filming in Riyadh",
     "إنتاج إعلامي": "Media production",
     "نصوّر قصتك": "We film your story", "بجودة سينمائية": "in cinematic quality",
@@ -99,6 +99,8 @@
     [/^عنواننا: (.+?)\.?$/, function (m) { return "Our address: " + tr(m[1]) + "."; }],
     [/^واتساب واتصال: (.+)$/, function (m) { return "WhatsApp & calls: " + m[1].replace(" – البريد: ", " – Email: "); }],
     [/^تقدر تكلمنا على (.+?)(?: أو على (.+?))?\.$/, function (m) { return "You can reach us at " + m[1] + (m[2] ? " or " + m[2] : "") + "."; }],
+    [/^أهلاً (.+) 👋 وصل طلبك، وهنتواصل معاك خلال دقائق\. تقدر تكتب أي تفاصيل زيادة هنا\.$/, function (m) { return "Hi " + m[1] + " 👋 We got your request and will contact you within minutes. Feel free to add any details here."; }],
+    [/^وصل طلبك ✅ (?:يا (.+)، )?هنتواصل معاك خلال دقائق\.$/, function (m) { return "Request received ✅ " + (m[1] ? m[1] + ", w" : "W") + "e'll contact you within minutes."; }],
     [/^أهلاً (.+) 👋 وصل طلبك للدعم الفني، وبيردون عليك هنا في أقرب وقت\. تقدر تكتب أي تفاصيل زيادة\.$/, function (m) { return "Hi " + m[1] + " 👋 Your request reached our support team, and they'll reply here soon. Feel free to add any details."; }],
     [/^(\d+) عمل$/, function (m) { return m[1] + (m[1] === "1" ? " work" : " works"); }],
     [/^(\S+) ([^:]{2,60}): (.+)$/, function (m) { var a = tr(m[2]), b = tr(m[3]); return a !== m[2] || b !== m[3] ? m[1] + " " + a + ": " + b : m[0]; }],
