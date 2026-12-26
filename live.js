@@ -11,7 +11,12 @@
     return fetch(U + "/rest/v1/rpc/" + fn, { method: "POST", headers: { apikey: K, Authorization: "Bearer " + K, "Content-Type": "application/json" }, body: JSON.stringify(body) })
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
   }
-  var pending = "";
+  var pending = "", pOrder = null;
+  // تسجيل الطلب (باقة أو خدمة) في «المحادثات والطلبات» عند صاحب الموقع، مربوط بالمحادثة
+  function submitOrder() {
+    var o = pOrder; pOrder = null; if (!o || !tid || !sec) return;
+    rpc("order_submit", { p_tid: tid, p_secret: sec, p_name: "", p_phone: "", p_kind: o.kind || "service", p_title: o.title || "", p_lines: o.lines || "", p_price: o.price == null ? null : o.price, p_currency: o.currency || "SAR", p_months: o.months || 1, p_data: o.data || {} }).catch(function () {});
+  }
   var tid = ls("alf_tid"), sec = ls("alf_ts"), after = +(ls("alf_after") || 0), timer = null, on = false;
   var box = el("div", "live"); box.hidden = true;
   var list = el("div", "msgs live-list"), lform = el("form", "live-form"), lin = el("input"), lbtn = el("button", "btn small", "إرسال");
@@ -23,7 +28,7 @@
   intro.appendChild(nm); intro.appendChild(ph);
   var backB = el("button", "live-back", "→ رجوع للمساعد"); backB.type = "button";
   var ibtns = el("div", "live-ibtns"); ibtns.appendChild(go); ibtns.appendChild(backB); intro.appendChild(ibtns);
-  backB.addEventListener("click", function () { pending = ""; pend.hidden = true; note.textContent = ""; setMode(false); });
+  backB.addEventListener("click", function () { pending = ""; pOrder = null; pend.hidden = true; note.textContent = ""; setMode(false); });
   var note = el("p", "live-note", ""); box.appendChild(intro); box.appendChild(list); box.appendChild(note); box.appendChild(lform);
   chat.insertBefore(box, form);
   var tog = el("button", "live-tog", "💬 تحدث مع موظف"); tog.type = "button"; head.insertBefore(tog, head.querySelector("button"));
@@ -46,7 +51,7 @@
   function send(text, name, phone) {
     note.textContent = "";
     return rpc("chat_send", { p_tid: tid, p_secret: sec, p_name: name || ls("alf_tn") || "", p_phone: phone || ls("alf_tp") || "", p_body: text })
-      .then(function () { poll(); }).catch(function () { note.textContent = "تعذر الإرسال، حاول بعد قليل أو تواصل واتساب."; });
+      .then(function () { poll(); submitOrder(); }).catch(function () { note.textContent = "تعذر الإرسال، حاول بعد قليل أو تواصل واتساب."; });
   }
   intro.addEventListener("submit", function (e) {
     e.preventDefault(); if (!nm.value.trim()) { nm.focus(); return; }
@@ -63,8 +68,8 @@
   lform.addEventListener("submit", function (e) { e.preventDefault(); var v = lin.value.trim(); if (!v) return; lin.value = ""; send(v); });
   tog.addEventListener("click", function () { setMode(!on); });
   // المساعد الآلي بيحوّل هنا: «تحدث مع الدعم الفني»
-  window.ALF_LIVE = { open: function (q) {
-    pending = String(q || "").slice(0, 500);
+  window.ALF_LIVE = { open: function (q, order) {
+    pending = String(q || "").slice(0, 500); pOrder = order && typeof order === "object" ? order : null;
     pend.textContent = /\n/.test(pending) ? pending : ""; pend.hidden = !pend.textContent;
     setMode(true);
     if (tid && sec && pending) { send("(من المساعد) " + pending); pending = ""; }

@@ -34,9 +34,9 @@
     var it = EN && p.itemsEn.length ? p.itemsEn : p.items;
     return L.concat(it);
   }
-  function openChat(text) {
+  function openChat(text, order) {
     var chat = document.getElementById("chat"), fab = document.getElementById("chatFab");
-    if (window.ALF_LIVE && chat) { chat.hidden = false; if (fab) fab.hidden = true; window.ALF_LIVE.open(text); return; }
+    if (window.ALF_LIVE && chat) { chat.hidden = false; if (fab) fab.hidden = true; window.ALF_LIVE.open(text, order); return; }
     var wa = (window.CONFIG && window.CONFIG.whatsapp || "").replace(/\D/g, "");
     window.open("https://wa.me/" + wa + "?text=" + encodeURIComponent(text), "_blank", "noopener");
   }
@@ -64,7 +64,7 @@
       var ul = el("ul", "pk-list"); lines(p).forEach(function (t) { ul.appendChild(el("li", "", t)); }); c.appendChild(ul);
       var acts = el("div", "pk-acts");
       var o = el("button", "btn small", tt("اطلب الباقة", "Order package")); o.type = "button";
-      o.addEventListener("click", function () { reset(i); S.m = 1; draw(); openChat(summary()); });
+      o.addEventListener("click", function () { reset(i); S.m = 1; draw(); openChat(summary(), orderData()); });
       var cu = el("button", "btn small ghost", tt("خصّص الباقة", "Customize")); cu.type = "button";
       cu.addEventListener("click", function () { reset(i); draw(); calc.scrollIntoView({ behavior: "smooth", block: "start" }); });
       acts.appendChild(o); acts.appendChild(cu); c.appendChild(acts);
@@ -91,6 +91,13 @@
       L.push(tt("السعر الشهري: ", "Monthly: ") + (CU ? CU.fmtN(monL, true) : monL));
       L.push(tt("الإجمالي: ", "Total: ") + (CU ? CU.fmtN(totL, true) : totL + " SAR"));
       return L.join("\n");
+    }
+    // الطلب اللي بيتسجل في «المحادثات والطلبات» عند صاحب الموقع (بالعربي دايمًا)
+    function orderData() {
+      var p = P.list[S.i], d = discOf(P, S.m), CU = window.ALF_CUR, monL = CU ? CU.amount(monthly()) : monthly(), totL = d ? (CU ? CU.round(monL * S.m * (1 - d / 100)) : Math.round(monL * S.m * (1 - d / 100))) : monL * S.m;
+      var ln = S.v + " فيديو" + (S.vp ? " + " + S.vp + " UGC" : "") + " · " + S.po + " بوست · " + monthsTxt(S.m) + (d ? " (خصم " + d + "%)" : "");
+      return { kind: "package", title: "باقة " + p.name + " — التسويق والإسبونسر", lines: ln, price: totL, currency: CU ? CU.code() : "SAR", months: S.m,
+        data: { pkg: p.name, videos: S.v, ugc: S.vp, posts: S.po, monthly: monL, disc: d } };
     }
     function monthsTxt(m) { return m === 1 ? "شهر" : m === 2 ? "شهرين" : m <= 10 ? m + " شهور" : m + " شهر"; }
     function stepper(label, hint, get, set, min) {
@@ -150,7 +157,7 @@
         note.appendChild(ub); sum.appendChild(note);
       }
       var ob = el("button", "btn pk-order", tt("اطلب الباقة", "Order package")); ob.type = "button";
-      ob.addEventListener("click", function () { openChat(summary()); }); sum.appendChild(ob);
+      ob.addEventListener("click", function () { openChat(summary(), orderData()); }); sum.appendChild(ob);
       sum.appendChild(el("small", "pk-fine", tt("الأسعار بالتقريب حسب سعر الصرف اليوم، والسعر النهائي يتأكد معاك قبل البدء.", "Prices are approximate at today's exchange rate; the final price is confirmed with you before we start.")));
       body.appendChild(sum); calc.appendChild(body);
     }

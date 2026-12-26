@@ -1096,9 +1096,9 @@
     $("#wFileBox").hidden = !isFile; $("#wYtBox").hidden = isFile; $("#wThumbBox").hidden = isFile;
     $("#wFile").accept = t === "video" ? "video/mp4,video/webm" : "image/*";
   });
-  document.querySelectorAll(".t").forEach(function (b) {
+  document.querySelectorAll(".t[data-tab]").forEach(function (b) {
     b.addEventListener("click", function () {
-      document.querySelectorAll(".t").forEach(function (x) { x.classList.toggle("on", x === b); });
+      document.querySelectorAll(".t[data-tab]").forEach(function (x) { x.classList.toggle("on", x === b); });
       document.querySelectorAll('[id^="tab-"]').forEach(function (p) { p.hidden = p.id !== "tab-" + b.dataset.tab; });
       msg("");
     });

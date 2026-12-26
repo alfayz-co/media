@@ -12,7 +12,14 @@
   var OWNER = "kemo.alfayz@gmail.com";
   // العدّادات على بطاقتي المحادثات والزوار (تتجاهل الخطأ إن لم يُشغَّل ملف SQL)
   function live() {
-    AUTH.api("/rest/v1/chat_threads?select=unread").then(function (r) { var n = r.reduce(function (s, x) { return s + (x.unread || 0); }, 0); var b = $("#cBdg"); b.hidden = !n; b.textContent = n; $("#cSub").textContent = n ? n + " رسالة جديدة بانتظارك" : r.length + " محادثة"; }).catch(function () {});
+    Promise.all([
+      AUTH.api("/rest/v1/chat_threads?select=unread").catch(function () { return []; }),
+      AUTH.api("/rest/v1/orders?select=id&status=eq.new").catch(function () { return []; })
+    ]).then(function (r) {
+      var n = r[0].reduce(function (s, x) { return s + (x.unread || 0); }, 0), o = r[1].length, b = $("#cBdg"); b.hidden = !(n + o); b.textContent = n + o;
+      var t = []; if (n) t.push(n + " رسالة"); if (o) t.push(o + (o === 1 ? " طلب جديد" : " طلبات جديدة"));
+      $("#cSub").textContent = t.length ? t.join(" · ") : r[0].length + " محادثة";
+    });
     AUTH.api("/rest/v1/visits?select=last_seen&last_seen=gte." + new Date(Date.now() - 120000).toISOString()).then(function (r) { $("#vSub").textContent = r.length ? r.length + " في الموقع الآن" : "لا أحد في الموقع الآن"; }).catch(function () {});
   }
   function show(on) { loginBox.hidden = on; tiles.hidden = !on; $("#hello").textContent = on ? "أهلاً بك" : "بوابة الفايز"; if (on) { summary(); live(); } }

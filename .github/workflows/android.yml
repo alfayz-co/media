@@ -8,6 +8,7 @@ on:
   push:
     paths:
       - '.github/workflows/android.yml'
+      - 'android-native/**'
 
 permissions:
   contents: write
@@ -46,6 +47,12 @@ jobs:
           npx cap add android
           npx cap sync android
 
+      - name: Floating mini window (native code)
+        run: |
+          d=app/android/app/src/main/java/com/alfayz/app
+          test -d "$d"
+          cp android-native/MainActivity.java android-native/FloatingPlugin.java android-native/FloatingService.java "$d/"
+
       - name: Permissions, version and icon
         run: |
           cd app/android
@@ -53,9 +60,14 @@ jobs:
           import re
           p = 'app/src/main/AndroidManifest.xml'
           s = open(p, encoding='utf-8').read()
-          perms = ['INTERNET', 'CAMERA', 'ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION', 'VIBRATE']
+          perms = ['INTERNET', 'CAMERA', 'ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION', 'VIBRATE', 'SYSTEM_ALERT_WINDOW', 'FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_SPECIAL_USE', 'POST_NOTIFICATIONS']
           add = ''.join('    <uses-permission android:name="android.permission.%s" />\n' % x for x in perms if ('permission.' + x + '"') not in s)
           s = s.replace('</manifest>', add + '    <uses-feature android:name="android.hardware.camera" android:required="false" />\n</manifest>')
+          # الشاشة المصغرة: خدمة بتعرض نافذة صغيرة فوق التطبيقات التانية
+          svc = ('        <service android:name=".FloatingService" android:exported="false" android:foregroundServiceType="specialUse">\n'
+                 '            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="floating_window_of_the_app_page" />\n'
+                 '        </service>\n')
+          if 'FloatingService' not in s: s = s.replace('</application>', svc + '    </application>')
           open(p, 'w', encoding='utf-8').write(s)
           g = 'app/build.gradle'
           b = open(g, encoding='utf-8').read()

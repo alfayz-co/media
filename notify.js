@@ -32,15 +32,17 @@
   var box = null;
   function toast(t) {
     if (!box) { box = el("div", "ntf-box"); box.setAttribute("aria-live", "polite"); document.body.appendChild(box); }
-    var a = el("a", "ntf"); a.href = "inbox.html?t=" + encodeURIComponent(t.id);
-    a.appendChild(el("span", "ntf-av", (t.name || "؟").charAt(0)));
-    var tx = el("span", "ntf-tx"); tx.appendChild(el("b", "", "💬 رسالة جديدة من " + (t.name || "زائر"))); tx.appendChild(el("small", "", t.last_msg || "")); a.appendChild(tx);
+    var a = el("a", "ntf" + (t.order ? " ntf-o" : "")); a.href = t.order ? "inbox.html?o=" + encodeURIComponent(t.order) : "inbox.html?t=" + encodeURIComponent(t.id);
+    a.appendChild(el("span", "ntf-av", t.order ? "📥" : (t.name || "؟").charAt(0)));
+    var tx = el("span", "ntf-tx"); tx.appendChild(el("b", "", (t.order ? "📥 طلب جديد من " : "💬 رسالة جديدة من ") + (t.name || "زائر"))); tx.appendChild(el("small", "", t.last_msg || "")); a.appendChild(tx);
     var x = el("button", "ntf-x", "✕"); x.type = "button"; x.setAttribute("aria-label", "إغلاق");
     x.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); a.remove(); });
     a.appendChild(x);
-    if (ON_INBOX && window.ALF_INBOX_OPEN) a.addEventListener("click", function (e) { e.preventDefault(); a.remove(); window.ALF_INBOX_OPEN(t); });
-    [].forEach.call(box.querySelectorAll('[data-t="' + t.id + '"]'), function (n) { n.remove(); });
-    a.dataset.t = t.id; box.insertBefore(a, box.firstChild);
+    if (ON_INBOX && !t.order && window.ALF_INBOX_OPEN) a.addEventListener("click", function (e) { e.preventDefault(); a.remove(); window.ALF_INBOX_OPEN(t); });
+    if (ON_INBOX && t.order && window.ALF_INBOX_ORDER) a.addEventListener("click", function (e) { e.preventDefault(); a.remove(); window.ALF_INBOX_ORDER(t.order); });
+    var key = t.order ? "o" + t.order : t.id;
+    [].forEach.call(box.querySelectorAll('[data-t="' + key + '"]'), function (n) { n.remove(); });
+    a.dataset.t = key; box.insertBefore(a, box.firstChild);
     while (box.children.length > 3) box.lastChild.remove();
     setTimeout(function () { a.classList.add("out"); setTimeout(function () { a.remove(); }, 400); }, 15000);
   }
@@ -48,7 +50,7 @@
   function sysNote(t) {
     if (!("Notification" in window) || Notification.permission !== "granted" || !document.hidden || !navigator.serviceWorker) return;
     navigator.serviceWorker.ready.then(function (r) {
-      r.showNotification("💬 رسالة جديدة من " + (t.name || "زائر"), { body: t.last_msg || "", tag: "chat-" + t.id, renotify: true, icon: "icons/icon-192.png", badge: "icons/icon-192.png", data: { url: "inbox.html?t=" + encodeURIComponent(t.id) } });
+      r.showNotification((t.order ? "📥 طلب جديد من " : "💬 رسالة جديدة من ") + (t.name || "زائر"), { body: t.last_msg || "", tag: "chat-" + t.id, renotify: true, icon: "icons/icon-192.png", badge: "icons/icon-192.png", data: { url: t.order ? "inbox.html?o=" + encodeURIComponent(t.order) : "inbox.html?t=" + encodeURIComponent(t.id) } });
     }).catch(function () {});
   }
 
@@ -65,6 +67,24 @@
       Object.keys(now).forEach(function (k) { s[k] = now[k]; }); setSeen(s);
       if (fresh.length) { fresh.reverse().forEach(function (t) { toast(t); sysNote(t); }); chime(); }
       first = false;
+    }).catch(function () {});
+  }
+
+  // ---- الطلبات الجديدة (باقة أو خدمة من الموقع) ----
+  var KEY_OS = "alf_ord_seen", ofirst = true, CURS = { SAR: "ر.س", EGP: "ج.م", USD: "$" };
+  function pollOrders() {
+    AUTH.api("/rest/v1/orders?select=id,name,title,total,price,currency&seen=is.false&order=id.desc&limit=10").then(function (rows) {
+      var s = {}; try { s = JSON.parse(localStorage.getItem(KEY_OS) || "{}"); } catch (e) {}
+      var fresh = (Array.isArray(rows) ? rows : []).filter(function (o) { return !s[o.id]; });
+      fresh.forEach(function (o) { s[o.id] = 1; });
+      try { localStorage.setItem(KEY_OS, JSON.stringify(s)); } catch (e) {}
+      if (ofirst) { ofirst = false; return; }
+      if (!fresh.length) return;
+      fresh.reverse().forEach(function (o) {
+        var v = o.total != null ? o.total : o.price, t = { id: "o" + o.id, order: o.id, name: o.name, last_msg: (o.title || "") + (v != null ? " · " + Number(v).toLocaleString("en-US") + " " + (CURS[o.currency] || o.currency) : "") };
+        toast(t); sysNote(t);
+      });
+      chime();
     }).catch(function () {});
   }
 
@@ -110,8 +130,8 @@
     if (started) return;
     AUTH.ready().then(function (ok) {
       if (!ok || started) return; started = true;
-      poll(); setInterval(poll, 8000);
-      document.addEventListener("visibilitychange", function () { if (!document.hidden) poll(); });
+      poll(); setInterval(poll, 8000); pollOrders(); setInterval(pollOrders, 10000);
+      document.addEventListener("visibilitychange", function () { if (!document.hidden) { poll(); pollOrders(); } });
       setTimeout(askCard, 2500);
     });
   }

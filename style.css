@@ -729,3 +729,20 @@ html.en .hero h1{letter-spacing:-.5px}
 /* v13: الخيط كامل وهو ماشي، والمسح من عند الشريحة يبدأ قبل الوصول بشوية */
 .ai-cyc .ai-tr .tb{--op:.9;opacity:.9}
 @keyframes trflow{0%,12.5%{stroke-dashoffset:var(--o0);opacity:0}13%{opacity:var(--op,1)}50%{stroke-dashoffset:var(--o1);opacity:var(--op,1)}50.5%,100%{stroke-dashoffset:var(--o1);opacity:0}}
+
+/* زرار الشات: دايرة فيها لوجو الفايز بنفس حجم زرار الاتصال + فقاعة «كيف أقدر أخدمك؟» */
+.chat-fab.lg{width:calc(54px*var(--is,1));height:calc(54px*var(--is,1));padding:0;border-radius:50%;background:#0d0c0b;box-shadow:0 0 0 2.5px var(--ac),0 10px 28px rgba(0,0,0,.55),0 0 22px color-mix(in srgb,var(--ac) 35%,transparent);display:grid;place-items:center;overflow:visible;cursor:pointer;transition:transform .2s}
+.chat-fab.lg:hover{transform:scale(1.08)}
+.chat-fab.lg img{width:calc(36px*var(--is,1));height:auto;pointer-events:none}
+.chat-fab.lg .dot{position:absolute;top:1px;right:1px;width:11px;height:11px;border-radius:50%;background:#34c759;box-shadow:0 0 0 2px #0d0c0b}
+.chat-fab[hidden]{display:none}
+.fab-hi{position:fixed;z-index:61;left:calc(32px + 54px*var(--is,1));bottom:22px;max-width:calc(100vw - 110px);background:#fff;color:#1d1812;border-radius:18px 18px 18px 4px;padding:9px 14px 9px 32px;box-shadow:0 12px 30px rgba(0,0,0,.45);cursor:pointer;animation:hiIn .45s cubic-bezier(.2,1.4,.4,1) both;transition:opacity .3s,transform .3s;text-align:start}
+.fab-hi b{display:block;font-size:15px;white-space:nowrap}.fab-hi small{display:block;color:#6b6157;font-size:12px;white-space:nowrap}
+.fab-hi:after{content:"";position:absolute;left:-7px;bottom:12px;border:7px solid transparent;border-right-color:#fff;border-left:0}
+.fab-hi-x{position:absolute;top:4px;left:6px;background:none;border:0;color:#999;font-size:13px;padding:4px;cursor:pointer}
+.fab-hi.out{opacity:0;transform:translateX(-10px) scale(.9)}
+@keyframes hiIn{from{opacity:0;transform:translateX(-14px) scale(.8)}}
+html.en .fab-hi{left:auto;right:calc(32px + 54px*var(--is,1));border-radius:18px 18px 4px 18px}
+html.en .fab-hi:after{left:auto;right:-7px;border-right-color:transparent;border-left:7px solid #fff;border-right:0}
+html.en .fab-hi-x{left:auto;right:6px}
+html.en .fab-hi{padding:9px 32px 9px 14px}

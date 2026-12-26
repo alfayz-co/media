@@ -91,3 +91,14 @@ textarea.cname{resize:vertical;min-height:52px;font:inherit;line-height:1.5}
 .pk-ed{display:grid;gap:10px;margin:18px 0;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--bg)}
 .pk-edh{display:flex;justify-content:space-between;align-items:center;gap:10px}.pk-edh b{color:var(--ac2)}
 .pk-ed textarea{min-height:90px}
+/* الموبايل: الصفحة على عرض الشاشة بالظبط، وأزرار الأقسام شبكة 3 جنب بعض كلها باينة */
+.wrap{grid-template-columns:minmax(0,1fr)}
+.wrap>*,#app,#app>*,.panel>*,.panel label{min-width:0;max-width:100%}
+.panel select,.panel input,.panel textarea{max-width:100%;min-width:0}
+a.t{text-decoration:none;display:inline-flex;align-items:center}
+@media(max-width:620px){
+  .bar{display:grid;gap:10px}
+  .tabs2{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+  .tabs2 .t{padding:9px 4px;font-size:13px;line-height:1.4;display:flex;align-items:center;justify-content:center;min-height:56px;white-space:normal;text-align:center;overflow-wrap:anywhere}
+  .bar #logout{justify-self:start}
+}

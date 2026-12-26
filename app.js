@@ -832,6 +832,12 @@
       if (name.length < 2 || !/^[\d+\s-]{8,20}$/.test(phone)) { note.textContent = "تأكد من الاسم ورقم الجوال."; note.className = "note err"; return; }
       if (Date.now() - lastSend < 15000) { note.textContent = "انتظر قليلاً قبل إرسال طلب آخر."; note.className = "note err"; return; }
       var msg = "الاسم: " + name + "\nالجوال: " + phone + "\nالخدمة: " + d.get("service") + "\nالتفاصيل: " + (d.get("message") || "-");
+      // الطلب بيتسجل كمان في «المحادثات والطلبات» عند صاحب الموقع
+      try {
+        var U = (C.supabaseUrl || "").replace(/\/+$/, ""), K = C.supabaseKey || "";
+        if (U && K) fetch(U + "/rest/v1/rpc/order_submit", { method: "POST", keepalive: true, headers: { apikey: K, Authorization: "Bearer " + K, "Content-Type": "application/json" },
+          body: JSON.stringify({ p_tid: null, p_secret: null, p_name: name, p_phone: phone, p_kind: "service", p_title: String(d.get("service") || "طلب خدمة").slice(0, 160), p_lines: String(d.get("message") || "").slice(0, 1500), p_price: null, p_currency: "SAR", p_months: 1, p_data: { from: "form" } }) }).catch(function () {});
+      } catch (x) {}
       if (!C.web3formsKey) { window.open(wa + "?text=" + encodeURIComponent(msg), "_blank", "noopener"); return; }
       lastSend = Date.now(); note.className = "note"; note.textContent = "جارٍ الإرسال...";
       fetch("https://api.web3forms.com/submit", {
@@ -1016,7 +1022,26 @@
   }
   function ask(q) { say(q, true); setTimeout(function () { answer(q); }, 350); }
   window.ALF_BOT_ASK = ask;
-  $("#chatFab").addEventListener("click", function () { $("#chat").hidden = false; $("#chatFab").hidden = true; if (!msgs.children.length) say(C.bot.greeting); $("#chatIn").focus(); });
+  $("#chatFab").addEventListener("click", function () { hiOff(); $("#chat").hidden = false; $("#chatFab").hidden = true; if (!msgs.children.length) say(C.bot.greeting); $("#chatIn").focus(); });
+  // فقاعة «كيف أقدر أخدمك؟» بتطلع من لوجو الشات مرة في كل زيارة، وتختفي لوحدها بعد شوية
+  var hiB = null;
+  function hiOff() { if (hiB) { hiB.classList.add("out"); var b = hiB; hiB = null; setTimeout(function () { b.remove(); }, 300); } }
+  (function () {
+    var EN = document.documentElement.classList.contains("en") || document.documentElement.lang === "en";
+    try { if (sessionStorage.getItem("alf_hi")) return; } catch (e) {}
+    setTimeout(function () {
+      var fab = $("#chatFab"); if (!fab || fab.hidden || !$("#chat").hidden) return;
+      try { sessionStorage.setItem("alf_hi", "1"); } catch (e) {}
+      hiB = document.createElement("div"); hiB.className = "fab-hi"; hiB.setAttribute("role", "button"); hiB.tabIndex = 0;
+      var t = document.createElement("b"); t.textContent = EN ? "How can I help you? 👋" : "كيف أقدر أخدمك؟ 👋";
+      var s = document.createElement("small"); s.textContent = EN ? "Ask about any service or package" : "اسأل عن أي خدمة أو باقة";
+      var x = document.createElement("button"); x.type = "button"; x.className = "fab-hi-x"; x.textContent = "✕"; x.setAttribute("aria-label", EN ? "Close" : "إغلاق");
+      hiB.appendChild(t); hiB.appendChild(s); hiB.appendChild(x); document.body.appendChild(hiB);
+      x.addEventListener("click", function (e) { e.stopPropagation(); hiOff(); });
+      hiB.addEventListener("click", function () { fab.click(); });
+      setTimeout(hiOff, 9000);
+    }, 3000);
+  })();
   $("#chatClose").addEventListener("click", function () { $("#chat").hidden = true; $("#chatFab").hidden = false; });
   C.bot.quick.forEach(function (q) { var b = el("button", "", q); b.type = "button"; b.addEventListener("click", function () { ask(q); }); $("#quick").appendChild(b); });
   $("#chatForm").addEventListener("submit", function (e) { e.preventDefault(); var v = $("#chatIn").value.trim(); if (!v) return; $("#chatIn").value = ""; ask(v); });
