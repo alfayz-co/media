@@ -90,6 +90,7 @@
 
   // ---- Web Push (التطبيق مقفول) ----
   function b64u(s) { var p = "=".repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
+  function sameKey(a, b) { a = new Uint8Array(a); if (a.length !== b.length) return false; for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; }
   function pushOK() { return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window; }
   function saveSub(sub) {
     var j = sub.toJSON();
@@ -99,17 +100,51 @@
     return navigator.serviceWorker.register("sw.js").then(function () { return navigator.serviceWorker.ready; }).then(function (reg) {
       return fetch(FN + "?key=1").then(function (r) { if (!r.ok) throw new Error("fn"); return r.json(); }).then(function (j) {
         if (!j.key) throw new Error("fn");
-        return reg.pushManager.getSubscription().then(function (old) { return old || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(j.key) }); });
+        var key = b64u(j.key);
+        return reg.pushManager.getSubscription().then(function (old) {
+          // لو المفتاح اتغير (أول تشغيل للإشعارات)، نلغي الاشتراك القديم ونشترك من جديد
+          if (old && old.options && old.options.applicationServerKey && !sameKey(old.options.applicationServerKey, key)) return old.unsubscribe().then(function () { return null; });
+          return old;
+        }).then(function (old) { return old || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }); });
       });
     }).then(saveSub);
   }
+  // تطبيق الأندرويد (APK) والآيفون من غير «إضافة للشاشة الرئيسية» مايقدروش يستقبلوا إشعار والتطبيق مقفول،
+  // فبنوضح مرة كل أسبوع الطريقة اللي تشتغل على الجهاز ده
+  var UA = navigator.userAgent || "", isApk = !!window.Capacitor || /; wv\)/.test(UA), isIOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
+  var standalone = (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
+  function noPushHere() { return isApk || (isIOS && !standalone) || !pushOK(); }
+  function hintCard() {
+    var msg = "";
+    if (isApk) msg = "التطبيق ده بيوصلك الإشعار وهو مفتوح بس. عشان يوصلك والتطبيق مقفول: انسخ الرابط وافتحه في Chrome على الجوال، وادخل بحسابك، واضغط «سماح» لما يسألك عن الإشعارات.";
+    else if (isIOS && !standalone) msg = "على الآيفون: من Safari اضغط زرار المشاركة ⬆️ ثم «إضافة إلى الشاشة الرئيسية»، وافتح الموقع من الأيقونة الجديدة وادخل بحسابك، واضغط «سماح» للإشعارات.";
+    if (!msg) return;
+    var st = ""; try { st = localStorage.getItem("alf_ntf_hint") || ""; } catch (e) {}
+    if (st && Date.now() - +st < 7 * 864e5) return;
+    var c = el("div", "ntf-ask ntf-hint"), t = el("div", "ntf-tx");
+    t.appendChild(el("b", "", "🔔 إشعارات الجوال والتطبيق مقفول")); t.appendChild(el("small", "", msg));
+    var no = el("button", "ntf-no", "تمام"); no.type = "button";
+    var b = el("div", "ntf-b");
+    if (isApk) {
+      var link = new URL("gate.html", location.href).href, cp = el("button", "btn small", "نسخ الرابط"); cp.type = "button";
+      cp.addEventListener("click", function () {
+        var done = function () { cp.textContent = "اتنسخ ✓"; };
+        try { navigator.clipboard.writeText(link).then(done, function () { prompt("انسخ الرابط:", link); }); } catch (e) { prompt("انسخ الرابط:", link); }
+      });
+      b.appendChild(cp);
+    }
+    b.appendChild(no); c.appendChild(t); c.appendChild(b);
+    no.addEventListener("click", function () { try { localStorage.setItem("alf_ntf_hint", String(Date.now())); } catch (e) {} c.remove(); });
+    document.body.appendChild(c);
+  }
   function askCard() {
-    if (!pushOK() || Notification.permission === "denied") return;
+    if (noPushHere()) { hintCard(); return; }
+    if (Notification.permission === "denied") return;
     if (Notification.permission === "granted") { subscribe().catch(function () {}); return; } // تجديد الاشتراك بهدوء
     var st = ""; try { st = localStorage.getItem(KEY_ASK) || ""; } catch (e) {}
     if (st && Date.now() - +st < 3 * 864e5) return; // "مش دلوقتي" تفضل 3 أيام
     var c = el("div", "ntf-ask"), t = el("div", "ntf-tx");
-    t.appendChild(el("b", "", "🔔 تسمح بالإشعارات؟")); t.appendChild(el("small", "", "عشان توصلك رسائل «تحدث مع موظف» حتى والتطبيق مقفول."));
+    t.appendChild(el("b", "", "🔔 تسمح بالإشعارات؟")); t.appendChild(el("small", "", "عشان توصلك رسائل المحادثة والطلبات الجديدة على الجوال حتى والتطبيق مقفول."));
     var ok = el("button", "btn small", "سماح"), no = el("button", "ntf-no", "مش دلوقتي"); ok.type = no.type = "button";
     var m = el("small", "ntf-m");
     c.appendChild(t); var b = el("div", "ntf-b"); b.appendChild(ok); b.appendChild(no); c.appendChild(b); c.appendChild(m);

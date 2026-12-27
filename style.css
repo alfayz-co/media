@@ -459,6 +459,7 @@ body[data-page=home] .top.scrolled .brand{opacity:1;transform:none;pointer-event
 .ntf-x{background:none;border:0;color:var(--mut);font-size:16px;padding:6px;cursor:pointer}
 @keyframes ntfin{from{opacity:0;transform:translateY(-16px)}}
 .ntf-ask{position:fixed;z-index:199;bottom:calc(16px + env(safe-area-inset-bottom,0px));inset-inline:12px;margin:0 auto;width:min(460px,calc(100% - 24px));display:grid;gap:10px;padding:14px 16px;border-radius:16px;background:rgba(24,20,16,.98);border:1px solid var(--line);box-shadow:0 16px 40px rgba(0,0,0,.6);color:var(--tx);animation:ntfin .35s}
+.ntf-hint .ntf-tx small{white-space:normal;line-height:1.7}
 .ntf-ask .ntf-b{display:flex;gap:10px;align-items:center}
 .ntf-no{background:none;border:1px solid var(--line);color:var(--mut);border-radius:10px;padding:7px 14px;font:inherit;cursor:pointer}
 .ntf-m{color:var(--ac2)}.ntf-m:empty{display:none}
